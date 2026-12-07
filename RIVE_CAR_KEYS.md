@@ -147,6 +147,10 @@ the fields declared by the running artwork. Multiple inputs on one DDS topic sha
 | `SENSOR:BRAKE_PEDAL_TRAVEL:RAW` | IBB pedal travel | Vendor units |
 | `SENSOR:AMBIENT_BRIGHTNESS:RAW` | BCM rain/light sensor | Vendor units |
 | `SENSOR:BATTERY_NET_POWER:KW` | Android EV instantaneous charge rate | Signed kW, preserving Android polarity |
+| `SENSOR:WHEEL_SPEED_FRONT_LEFT:RAW`, `SENSOR:WHEEL_SPEED_FRONT_RIGHT:RAW`, `SENSOR:WHEEL_SPEED_REAR_LEFT:RAW`, `SENSOR:WHEEL_SPEED_REAR_RIGHT:RAW` | IBB wheel speed | Individual wheel readings at about 1 Hz, vendor units. Each wheel has its own quality flag. |
+| `SENSOR:MOTOR_1_TORQUE:RAW` | INV1 output torque | Signed vendor units, about 0.5 Hz |
+| `SENSOR:BATTERY_SOC:PERCENT` | BMS_SoC | BMS state of charge, 0..100 |
+| `SENSOR:BATTERY_USABLE_SOC:PERCENT` | BMS_UseableSoC | Usable state of charge, 0..100 |
 
 The vehicle session delivered each IMU axis about once every two seconds. Animate between
 observations in Rive where appropriate. Use availability for the idle transition.

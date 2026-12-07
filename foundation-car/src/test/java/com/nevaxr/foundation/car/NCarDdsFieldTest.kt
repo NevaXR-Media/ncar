@@ -5,6 +5,19 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class NCarDdsFieldTest {
+    @Test fun wheelQualityIsIndependentAndChargeIsBounded() {
+        val wheels = JSONObject("""{"FrameE2EState":0,"WhlSpdFtLt":1,"WhlSpdFtRt":2,"WhlSpdFtLtQf":1,"WhlSpdFtRtQf":0}""")
+        assertNull(NCarDdsField.WHEEL_FL.decode(wheels))
+        assertEquals(2f, NCarDdsField.WHEEL_FR.decode(wheels))
+        val data = JSONObject().put("FrameE2EState", 0)
+        for (field in listOf(NCarDdsField.SOC, NCarDdsField.USABLE_SOC)) {
+            assertEquals(0f, field.decode(data.put(field.field, 0)))
+            assertEquals(100f, field.decode(data.put(field.field, 100)))
+            assertNull(field.decode(data.put(field.field, 101)))
+        }
+        assertEquals(-3f, NCarDdsField.MOTOR_TORQUE.decode(data.put("INV1_OutputTorque", -3)))
+    }
+
     @Test fun decodesObservedMotionFrames() {
         run {
             val data = JSONObject("""{"FrameE2EState":0,"LatAccr":0.14624999463558197,"LatAccrStat":0,"YawRate":2.9549999237060547,"YawRateStat":0}""")
