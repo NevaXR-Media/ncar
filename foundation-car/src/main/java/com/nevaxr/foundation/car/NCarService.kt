@@ -46,32 +46,44 @@ class NCarService<BaseCarSpec : NCarSpec, CarState>(
     return propertyProviders[klass] as? T
   }
 
+  private var loadJob: Job? = null
+
   fun loadCar() {
-    if (isReady) {
+    if (isReady || loadJob?.isActive == true) {
       return
     }
 
     Timber.d("Loading car...")
 
-    scope.launch {
-      propertyProviders = this@NCarService.providerLoaders.map { pair ->
-        async {
-          runCatching {
-            Timber.d("Initializing provider %s", pair.key.simpleName)
-            Pair(pair.key, pair.value())
-          }.onFailure { err ->
-            Timber.e(err, "Property provider (${pair.key.simpleName}) loading failed")
-          }.onSuccess {
-            Timber.d("Property provider (${pair.key.simpleName} loaded successfully")
-          }
+    loadJob = scope.launch {
+      val pending = java.util.concurrent.ConcurrentHashMap<KClass<*>, NCarPropertyProvider>()
+      try {
+        coroutineScope {
+          providerLoaders.map { (key, load) ->
+            launch {
+              try {
+                pending[key] = load()
+              } catch (cancelled: CancellationException) {
+                throw cancelled
+              } catch (error: Exception) {
+                Timber.e(error, "Property provider %s loading failed", key.simpleName)
+              }
+            }
+          }.joinAll()
         }
-      }.awaitAll().mapNotNull { it.getOrNull() }.toMap()
+        ensureActive()
+        propertyProviders = pending.toMap()
+        pending.clear()
+      } finally {
+        pending.values.forEach { it.release() }
+      }
 
       val foundSpec = specs.firstOrNull { spec ->
         val result = runCatching { spec.identify(this@NCarService) }
         result.getOrNull() == true
       }
 
+      ensureActive()
       if (foundSpec != null) {
         Timber.d("Car spec identified: ${foundSpec.specName}")
 
@@ -120,6 +132,8 @@ class NCarService<BaseCarSpec : NCarSpec, CarState>(
   }
 
   fun releaseCar() {
+    loadJob?.cancel()
+    loadJob = null
     stop()
     car?.signals?.close()
     propertyProviders.values.forEach { it.release() }
@@ -159,9 +173,24 @@ class NCarService<BaseCarSpec : NCarSpec, CarState>(
       scope: CoroutineScope,
       forceInitialPropertyRead: Boolean = false,
       carStateBuilder: (NCar<NCarSpecGeneric, CarState>) -> CarState
+    ) = buildAndroidAutoGeneric(context, scope, forceInitialPropertyRead, null, carStateBuilder)
+
+    fun <CarState> buildAndroidAutoGeneric(
+      context: Context,
+      scope: CoroutineScope,
+      forceInitialPropertyRead: Boolean = false,
+      selectedSignals: Set<String>?,
+      carStateBuilder: (NCar<NCarSpecGeneric, CarState>) -> CarState
     ): NCarService<NCarSpecGeneric, CarState> {
+      val spec = if (selectedSignals == null) NCarSpecTogg else object : NCarSpecGeneric by NCarSpecTogg {
+        override val signals = NCarSpecTogg.signals.filter { it.key in selectedSignals }
+      }
       return Builder<NCarSpecGeneric, CarState>(scope)
-        .addCarSpec(NCarSpecTogg)
+        .addCarSpec(spec)
+        .apply {
+          if (selectedSignals == null || spec.signalKeys.courseDegrees in selectedSignals)
+            addProvider { NCarCourseProvider(context, scope) }
+        }
         .addProvider { NVhalProvider(context, scope, forceInitialPropertyRead) }
         .addProvider { TruIdAccountManagerProvider(context, scope) }
         .build(carStateBuilder)
@@ -175,6 +204,7 @@ class NCarService<BaseCarSpec : NCarSpec, CarState>(
       return Builder<NCarSpecTogg, CarState>(scope)
         .addCarSpec(NCarSpecTogg)
         .addProvider { NVhalProvider(context, scope, true) }
+        .addProvider { NCarCourseProvider(context, scope) }
         .addProvider { DemoPropertyProvider() }
         .addProvider { TruIdAccountManagerProvider(context, scope) }
         .build(carStateBuilder)

@@ -39,15 +39,15 @@ object NCarSpecTogg : NCarSpecGeneric {
   override val signalKeys = NCarToggSignalKeys
   override val signals: List<NCarSignal<*>> by lazy {
     standardSignals() + NCarSignal(
-      descriptor = NCarSignalDescriptor(
-        key = signalKeys.drivingMode,
-        type = NCarSignalType.TEXT,
-        choices = listOf("ECO", "COMFORT", "SPORT", "UNKNOWN"),
-      ),
+      courseDescriptor,
+      CourseProperty,
+    ) { NCarSignalValue.Number(it) } + NCarSignal(
+      descriptor = driveModeDescriptor,
       property = drivingMode,
     ) { value -> NCarSignalValue.Text(value.name) }
   }
   override fun providers(carService: NCarServiceBase) = buildList {
+    carService.propertyProviderOfOrNull(NCarCourseProvider::class)?.let(::add)
     carService.propertyProviderOfOrNull(NVhalProvider::class)?.let(::add)
     carService.propertyProviderOfOrNull(DemoPropertyProvider::class)?.let(::add)
     carService.propertyProviderOfOrNull(TruIdAccountManagerProvider::class)?.let(::add)
@@ -89,7 +89,7 @@ object NCarSpecTogg : NCarSpecGeneric {
     backRight = 64
   )
 
-  override val speedRange = MeasurementUnitRange(0f, 51.3889f, UnitSpeed.metersPerSecond)
+  override val speedRange = MeasurementUnitRange(0f, toggMaxMetersPerSecond, UnitSpeed.metersPerSecond)
   override val speed = FallbackStateProperty(
     displayName = NVhalKey.PERF_VEHICLE_SPEED.name,
     requiredPermissions = NVhalKey.PERF_VEHICLE_SPEED.permissions,

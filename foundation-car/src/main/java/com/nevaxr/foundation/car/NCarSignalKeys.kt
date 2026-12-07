@@ -6,6 +6,7 @@ package com.nevaxr.foundation.car
  * Only keys bound by the car spec's signals are exposed at runtime.
  */
 interface NCarSignalKeys {
+  val courseDegrees: String get() = "SENSOR:COURSE:DEGREES"
   val speed: String get() = "SENSOR:SPEED:RAW"
   val reverseSpeed: String get() = "SENSOR:REVERSE_SPEED:RAW"
   val speedNormalized: String get() = "SENSOR:SPEED:NORMALIZED"

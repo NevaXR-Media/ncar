@@ -128,3 +128,7 @@ identifies a supported request. The `scene.variables` event is the transport env
 not another View Model property. Content-defined input and telemetry keys are separate
 from this car contract and must be agreed with the host. Their declaration never grants
 hardware access. New car commands require an explicit shared dispatcher implementation.
+
+### Course over ground
+
+`SENSOR:COURSE:DEGREES` is a Number measuring direction of travel clockwise from true north (0 inclusive, 360 exclusive). Bind `SENSOR:COURSE:DEGREES:AVAILABLE` as a Boolean to distinguish north from a missing reading. The TOGG provider needs precise location, a GPS provider and a fix with bearing less than five seconds old. It never substitutes screen rotation or compass heading.

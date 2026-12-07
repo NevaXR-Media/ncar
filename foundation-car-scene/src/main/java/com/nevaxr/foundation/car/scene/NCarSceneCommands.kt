@@ -26,6 +26,7 @@ class NCarSceneCommands internal constructor(private val writeAmbientHex: suspen
     NCarCommandKeys.ambientLightSequence to NSceneValue.Number(0f),
   )
   private val mutex = Mutex()
+  private var baselinePending = false
   private var lastSequence = 0f
 
   /** Accepts the same keyed snapshot from native Rive or WebGL. No content-specific callback. */
@@ -40,6 +41,11 @@ class NCarSceneCommands internal constructor(private val writeAmbientHex: suspen
     // Integers are exact within this Float range. Default zero is deliberately inert.
     if (sequence < 0f || sequence > 16_777_215f || sequence % 1f != 0f)
       return@withLock NCarCommandResult(NCarCommandStatus.REJECTED, "Sequence must be an integer in 0..16777215")
+    if (baselinePending) {
+      baselinePending = false
+      lastSequence = sequence
+      return@withLock NCarCommandResult(NCarCommandStatus.IGNORED, "Current snapshot recorded")
+    }
     if (sequence <= lastSequence) return@withLock NCarCommandResult(
       NCarCommandStatus.IGNORED, "Initial, repeated, or older command")
     val hex = (data[NCarCommandKeys.ambientLightHex] as? NSceneValue.Text)?.value
@@ -61,5 +67,8 @@ class NCarSceneCommands internal constructor(private val writeAmbientHex: suspen
     /** Explicitly enables the supported ambient command for this selected generic car. */
     fun <Spec : NCarSpecGeneric, State> forCar(car: NCar<Spec, State>) =
       NCarSceneCommands { hex -> car.setAmbientLight(hex) }
+
+    fun <Spec : NCarSpecGeneric, State> forCar(car: NCar<Spec, State>, ignoreInitialSnapshot: Boolean) =
+      forCar(car).apply { baselinePending = ignoreInitialSnapshot }
   }
 }
