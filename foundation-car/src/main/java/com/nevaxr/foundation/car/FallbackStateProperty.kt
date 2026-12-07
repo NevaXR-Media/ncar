@@ -17,7 +17,41 @@ data class FallbackStateProperty<T>(
   private val subscribeFallback: (NCarServiceBase, NSensorRate, suspend (T) -> Unit) -> Unit,
   private val readPrimary: suspend (NCarServiceBase) -> T,
   private val readFallback: suspend (NCarServiceBase) -> T,
+  private val subscribePrimaryReadings: ((
+    NCarServiceBase, NSensorRate, (NCarReading<T>) -> Unit
+  ) -> Unit)? = null,
 ) : NCarStateProperty<T> {
+
+  override fun subscribeReadings(
+    carService: NCarServiceBase,
+    rate: NSensorRate,
+  ): StateFlow<NCarReading<T>> {
+    val state = MutableStateFlow<NCarReading<T>>(
+      NCarReading.Unavailable("Waiting for a vehicle or demo reading")
+    )
+    var receivedVehicleValue = false
+    if (carService.propertyProviderOfOrNull(DemoPropertyProvider::class) != null) {
+      subscribeFallback(carService, rate) { value ->
+        if (!receivedVehicleValue) {
+          state.value = NCarReading.Available(value, NCarReadingSource.DEMO)
+        }
+      }
+    }
+    val receive: (NCarReading<T>) -> Unit = { reading ->
+      if (reading is NCarReading.Available) receivedVehicleValue = true
+      // After a real reading, a failure must not silently become demo data.
+      if (receivedVehicleValue || state.value !is NCarReading.Available) state.value = reading
+    }
+    if (subscribePrimaryReadings != null) {
+      subscribePrimaryReadings.invoke(carService, rate, receive)
+    } else {
+      // Legacy custom properties have no error callback; their values still have explicit origin.
+      subscribePrimary(carService, rate) { value ->
+        receive(NCarReading.Available(value, NCarReadingSource.VEHICLE))
+      }
+    }
+    return state.asStateFlow()
+  }
 
   override fun subscribe(carService: NCarServiceBase, rate: NSensorRate): SharedFlow<T> {
     val flow = MutableSharedFlow<T>(replay = 1)
@@ -60,9 +94,11 @@ data class FallbackStateProperty<T>(
     emit: suspend (T) -> Unit,
   ) {
     var hasPrimaryValue = false
-    subscribeFallback(carService, rate) { fallbackValue ->
-      if (!hasPrimaryValue) {
-        emit(fallbackValue)
+    if (carService.propertyProviderOfOrNull(DemoPropertyProvider::class) != null) {
+      subscribeFallback(carService, rate) { fallbackValue ->
+        if (!hasPrimaryValue) {
+          emit(fallbackValue)
+        }
       }
     }
     subscribePrimary(carService, rate) { primaryValue ->

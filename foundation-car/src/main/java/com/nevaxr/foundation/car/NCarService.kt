@@ -88,26 +88,40 @@ class NCarService<BaseCarSpec : NCarSpec, CarState>(
 
   private var isProvidersRunning = false
   private var startJob: Job? = null
+  private var startGeneration = 0
   fun start() {
-    if (startJob?.isActive == true) return
-    if (!isProvidersRunning) {
-      startJob = scope.launch {
-        val car = awaitReady().getOrThrow()
-        car.spec.providers(this@NCarService).forEach { it.start() }
-        isProvidersRunning = true
+    if (startJob?.isActive == true || isProvidersRunning) return
+    val generation = ++startGeneration
+    startJob = scope.launch {
+      val activeCar = awaitReady().getOrThrow()
+      activeCar.signals.setActive(true)
+      try {
+        activeCar.spec.providers(this@NCarService).forEach { it.start() }
+        ensureActive()
+        if (generation == startGeneration) isProvidersRunning = true
+      } catch (error: Exception) {
+        if (generation == startGeneration) {
+          activeCar.signals.setActive(false)
+          activeCar.spec.providers(this@NCarService).forEach { it.stop() }
+        }
+        if (error is CancellationException) throw error
+        Timber.e(error, "Car providers failed to start")
       }
     }
   }
 
   fun stop() {
-    if (startJob?.isCompleted == true && isProvidersRunning) {
-      Timber.d("Stopping providers...")
-      car?.spec?.providers(this)?.forEach { it.stop() }
-      isProvidersRunning = false
-    }
+    startGeneration++
+    startJob?.cancel()
+    startJob = null
+    car?.signals?.setActive(false)
+    car?.spec?.providers(this)?.forEach { it.stop() }
+    isProvidersRunning = false
   }
 
   fun releaseCar() {
+    stop()
+    car?.signals?.close()
     propertyProviders.values.forEach { it.release() }
     propertyProviders = emptyMap()
     _state.tryEmit(Loading())

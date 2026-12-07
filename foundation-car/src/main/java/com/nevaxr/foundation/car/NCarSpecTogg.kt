@@ -36,6 +36,17 @@ object NCarSpecTogg : NCarSpecGeneric {
   }
 
   override val specName = "Togg"
+  override val signalKeys = NCarToggSignalKeys
+  override val signals: List<NCarSignal<*>> by lazy {
+    standardSignals() + NCarSignal(
+      descriptor = NCarSignalDescriptor(
+        key = signalKeys.drivingMode,
+        type = NCarSignalType.TEXT,
+        choices = listOf("ECO", "COMFORT", "SPORT", "UNKNOWN"),
+      ),
+      property = drivingMode,
+    ) { value -> NCarSignalValue.Text(value.name) }
+  }
   override fun providers(carService: NCarServiceBase) = buildList {
     carService.propertyProviderOfOrNull(NVhalProvider::class)?.let(::add)
     carService.propertyProviderOfOrNull(DemoPropertyProvider::class)?.let(::add)
@@ -85,6 +96,18 @@ object NCarSpecTogg : NCarSpecGeneric {
     displayName = NVhalKey.PERF_VEHICLE_SPEED.name,
     requiredPermissions = NVhalKey.PERF_VEHICLE_SPEED.permissions,
     initialValue = MeasurementRanged(0f, UnitSpeed.metersPerSecond, speedRange),
+    subscribePrimaryReadings = { carService, rate, emit ->
+      val provider = carService.propertyProviderOfOrNull(NVhalProvider::class)
+      if (provider == null) {
+        emit(NCarReading.Unavailable("Vehicle provider is unavailable"))
+      } else {
+        provider.subscribeResult<Number>(NVhalKey.PERF_VEHICLE_SPEED, rate) { result ->
+          emit(result.toCarReading { property ->
+            MeasurementRanged(property.value.toFloat(), UnitSpeed.metersPerSecond, speedRange)
+          })
+        }
+      }
+    },
     subscribePrimary = { carService, rate, emit ->
       carService.propertyProviderOfOrNull(NVhalProvider::class)?.let { provider ->
         provider.subscribe<Number>(NVhalKey.PERF_VEHICLE_SPEED, rate) { property ->
@@ -117,6 +140,16 @@ object NCarSpecTogg : NCarSpecGeneric {
     displayName = NVhalKey.GEAR_SELECTION.name,
     requiredPermissions = NVhalKey.GEAR_SELECTION.permissions,
     initialValue = NCarGear.Park,
+    subscribePrimaryReadings = { carService, rate, emit ->
+      val provider = carService.propertyProviderOfOrNull(NVhalProvider::class)
+      if (provider == null) {
+        emit(NCarReading.Unavailable("Vehicle provider is unavailable"))
+      } else {
+        provider.subscribeResult<Int>(NVhalKey.GEAR_SELECTION, rate) { result ->
+          emit(result.toCarReading { property -> rawGearToNCarGear(property.value) })
+        }
+      }
+    },
     subscribePrimary = { carService, rate, emit ->
       carService.propertyProviderOfOrNull(NVhalProvider::class)?.let { provider ->
         provider.subscribe<Int>(NVhalKey.GEAR_SELECTION, rate) { property ->
@@ -213,7 +246,7 @@ object NCarSpecTogg : NCarSpecGeneric {
     UnitPower.kilowatts,
     MeasurementUnitRange(0f, 15_000f, UnitPower.kilowatts)
   )
-  override val acceleration = NVhalProperty.constant(0f)
+  override val acceleration = NCarUnsupportedProperty(0f)
   override val seatOccupancy = NVhalProperty.rawReducer<Int, NCarSeatOccupancyState>(
     NVhalKey.SEAT_OCCUPANCY,
     NCarSeatOccupancyState()
@@ -226,12 +259,35 @@ object NCarSpecTogg : NCarSpecGeneric {
       else -> state
     }
   }
-  override val steeringWheelAngle = NVhalProperty.constant(Measurement(0f, UnitAngle.degrees))
+  override val steeringWheelAngle = NCarUnsupportedProperty(Measurement(0f, UnitAngle.degrees))
 
   override val doorState = FallbackStateProperty(
     displayName = NVhalKey.DOOR_POS.name,
     requiredPermissions = NVhalKey.DOOR_POS.permissions,
     initialValue = NCarDoorState(),
+    subscribePrimaryReadings = { carService, rate, emit ->
+      val provider = carService.propertyProviderOfOrNull(NVhalProvider::class)
+      if (provider == null) {
+        emit(NCarReading.Unavailable("Vehicle provider is unavailable"))
+      } else {
+        var current = NCarDoorState()
+        val seen = mutableSetOf<Int>()
+        val expected = setOf(doorAreaIds.frontLeft, doorAreaIds.frontRight,
+          doorAreaIds.backLeft, doorAreaIds.backRight)
+        provider.subscribeResult<Int>(NVhalKey.DOOR_POS, rate) { result ->
+          val reading = result.toCarReading { property ->
+            if (property.areaId in expected) {
+              current = reduceDoorState(current, property)
+              seen.add(property.areaId)
+            }
+            current
+          }
+          if (reading is NCarReading.Unavailable) seen.clear()
+          emit(if (reading is NCarReading.Available && !seen.containsAll(expected))
+            NCarReading.Unavailable("Waiting for all door areas") else reading)
+        }
+      }
+    },
     subscribePrimary = { carService, rate, emit ->
       var current = NCarDoorState()
       carService.propertyProviderOfOrNull(NVhalProvider::class)?.let { provider ->
@@ -316,6 +372,29 @@ object NCarSpecTogg : NCarSpecGeneric {
     displayName = NVhalKey.WINDOW_POS.name,
     requiredPermissions = NVhalKey.WINDOW_POS.permissions,
     initialValue = NCarWindowState(),
+    subscribePrimaryReadings = { carService, rate, emit ->
+      val provider = carService.propertyProviderOfOrNull(NVhalProvider::class)
+      if (provider == null) {
+        emit(NCarReading.Unavailable("Vehicle provider is unavailable"))
+      } else {
+        var current = NCarWindowState()
+        val seen = mutableSetOf<Int>()
+        val expected = setOf(WINDOW_FRONT_LEFT_AREA_ID, WINDOW_FRONT_RIGHT_AREA_ID,
+          WINDOW_BACK_LEFT_AREA_ID, WINDOW_BACK_RIGHT_AREA_ID)
+        provider.subscribeResult<Float>(NVhalKey.WINDOW_POS, rate) { result ->
+          val reading = result.toCarReading { property ->
+            if (property.areaId in expected) {
+              current = reduceWindowState(current, property)
+              seen.add(property.areaId)
+            }
+            current
+          }
+          if (reading is NCarReading.Unavailable) seen.clear()
+          emit(if (reading is NCarReading.Available && !seen.containsAll(expected))
+            NCarReading.Unavailable("Waiting for all window areas") else reading)
+        }
+      }
+    },
     subscribePrimary = { carService, rate, emit ->
       var current = NCarWindowState()
       carService.propertyProviderOfOrNull(NVhalProvider::class)?.let { provider ->
@@ -354,52 +433,52 @@ object NCarSpecTogg : NCarSpecGeneric {
     provider.setWindowState(value)
   }
 
-  private const val AMBIENT_COLOR_NONE = 0
-  private const val AMBIENT_COLOR_TURQUOISE = 1
-  private const val AMBIENT_COLOR_ORANGE = 2
-  private const val AMBIENT_COLOR_YELLOW = 3
-  private const val AMBIENT_COLOR_PURPLE = 4
-  private const val AMBIENT_COLOR_RED = 5
-  private const val AMBIENT_COLOR_BLUE = 6
-  private const val AMBIENT_COLOR_GREEN = 7
-  private const val AMBIENT_COLOR_WHITE = 8
-
-  private data class AmbientPaletteEntry(
-    val order: Int,
-    val color: NCarAmbientColor,
-    val hex: String
-  )
-
-  private val ambientPalette = listOf(
-    AmbientPaletteEntry(AMBIENT_COLOR_NONE, NCarAmbientColor.NONE, "#000000"),
-    AmbientPaletteEntry(AMBIENT_COLOR_TURQUOISE, NCarAmbientColor.TURQUOISE, "#40E0D0"),
-    AmbientPaletteEntry(AMBIENT_COLOR_ORANGE, NCarAmbientColor.ORANGE, "#FFA500"),
-    AmbientPaletteEntry(AMBIENT_COLOR_YELLOW, NCarAmbientColor.YELLOW, "#FFFF00"),
-    AmbientPaletteEntry(AMBIENT_COLOR_PURPLE, NCarAmbientColor.PURPLE, "#800080"),
-    AmbientPaletteEntry(AMBIENT_COLOR_RED, NCarAmbientColor.RED, "#FF0000"),
-    AmbientPaletteEntry(AMBIENT_COLOR_BLUE, NCarAmbientColor.BLUE, "#0000FF"),
-    AmbientPaletteEntry(AMBIENT_COLOR_GREEN, NCarAmbientColor.GREEN, "#008000"),
-    AmbientPaletteEntry(AMBIENT_COLOR_WHITE, NCarAmbientColor.WHITE, "#FFFFFF"),
-  )
-
-  override val ambientLightSupportedHexColors = ambientPalette.map { it.hex }
+  override val ambientLightSupportedHexColors = NToggAmbientColor.entries.map { it.hex }
   override val ambientLight =
     NVhalProperty.int(VendorKeys.AMBIENT_LIGHT_READ, NCarAmbientColor.NONE) { raw ->
-      ambientPalette.firstOrNull { it.order == raw }?.color ?: NCarAmbientColor.NONE
+      NToggAmbientColor.fromCode(raw)?.color ?: NCarAmbientColor.NONE
     }
 
-  override val ambientLightControl =
-    NVhalProperty.intOutput<String>(VendorKeys.AMBIENT_LIGHT_WRITE) { hex ->
-      nearestAmbientColorOrder(hex)
+  val ambientLightColorControl =
+    NVhalProperty.intOutput<NToggAmbientColor>(VendorKeys.AMBIENT_LIGHT_WRITE) { it.code }
+
+  suspend fun setAmbientLight(carService: NCarServiceBase, color: NToggAmbientColor) {
+    ambientLightColorControl.write(carService, color)
+  }
+
+  // Compatibility for callers already using raw hardware codes.
+  val ambientLightCodeControl =
+    NVhalProperty.intOutput<Int>(VendorKeys.AMBIENT_LIGHT_WRITE) { code ->
+      requireNotNull(NToggAmbientColor.fromCode(code)) { "Unknown Togg ambient color code: $code" }.code
     }
+
+  @Deprecated("Use the NToggAmbientColor overload")
+  suspend fun setAmbientLight(carService: NCarServiceBase, colorCode: Int) {
+    setAmbientLight(carService, requireNotNull(NToggAmbientColor.fromCode(colorCode)) {
+      "Unknown Togg ambient color code: $colorCode"
+    })
+  }
+
+  override suspend fun setAmbientLight(carService: NCarServiceBase, hex: String) {
+    setAmbientLight(carService, nearestAmbientColor(hex))
+  }
+
+  // Retain the generic writable-property API for existing callers.
+  override val ambientLightControl = object : NCarPropertyWritable<String> {
+    override val displayName get() = ambientLightColorControl.displayName
+    override val requiredPermissions get() = ambientLightColorControl.requiredPermissions
+    override suspend fun write(carService: NCarServiceBase, value: String) {
+      setAmbientLight(carService, value)
+    }
+  }
   override val currentAccountToken = TruIdTokenProperty
   val truIdToken get() =  currentAccountToken
 
-  private fun nearestAmbientColorOrder(hex: String): Int {
-    val target = hexToRgbOrNull(hex) ?: return AMBIENT_COLOR_NONE
-    return ambientPalette.minByOrNull { entry ->
-      colorDistanceSquared(target, hexToRgbOrNull(entry.hex) ?: Triple(0, 0, 0))
-    }?.order ?: AMBIENT_COLOR_NONE
+  internal fun nearestAmbientColor(hex: String): NToggAmbientColor {
+    val target = hexToRgbOrNull(hex) ?: return NToggAmbientColor.NO_COLOR
+    return NToggAmbientColor.entries.minBy { entry ->
+      colorDistanceSquared(target, requireNotNull(hexToRgbOrNull(entry.hex)))
+    }
   }
 
   private fun hexToRgbOrNull(hex: String): Triple<Int, Int, Int>? {

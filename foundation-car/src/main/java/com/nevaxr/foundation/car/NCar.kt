@@ -11,6 +11,9 @@ class NCar<BaseCarSpec: NCarSpec, CarState>(
 ) {
     private var _requiredPermissions = mutableSetOf<String>()
     val requiredPermissions: Set<String> get() = _requiredPermissions
+    val signals = NCarSignalRegistry(spec.signals, service, scope).also {
+        _requiredPermissions.addAll(it.requiredPermissions)
+    }
     val state = stateBuilder(this)
 
     fun <T> reader(property: NCarStateProperty<T>) = stateOf(property, NSensorRate.OnChange)
@@ -35,4 +38,13 @@ class NCar<BaseCarSpec: NCarSpec, CarState>(
         property.subscribe(service, sensorRate).also {
             property.requiredPermissions?.let(_requiredPermissions::addAll)
         }
+}
+/** Vehicle-independent ambient color API. Conversion belongs to the selected car spec. */
+suspend fun <Spec : NCarSpecGeneric, State> NCar<Spec, State>.setAmbientLight(hex: String) {
+    setProperty(spec.ambientLightControl, hex)
+}
+
+/** Sets an exact supported Togg color without exposing the service to callers. */
+suspend fun <State> NCar<NCarSpecTogg, State>.setAmbientLight(color: NToggAmbientColor) {
+    setProperty(spec.ambientLightColorControl, color)
 }
