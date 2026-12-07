@@ -64,9 +64,7 @@ object NCarSpecTogg : NCarSpecGeneric {
     val brand = runCatching { brand.getProperty(carService) }.getOrNull()
     val model = runCatching { model.getProperty(carService) }.getOrNull()
     Timber.d("Checking if the car is Togg, brand: ${brand ?: "null"}, model: ${model ?: "null"}")
-    /* if (brand == NCAR_TOGG_BRAND) {
-       return true
-     }*/
+    if (brand.equals(NCAR_TOGG_BRAND, ignoreCase = true)) return true
     val canUseDemoFallback = hasDemoProvider
     if (canUseDemoFallback) {
       Timber.d("TOGG brand/model is unavailable; using demo fallback provider")
