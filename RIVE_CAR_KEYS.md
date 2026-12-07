@@ -159,3 +159,36 @@ pedal after 1.5 seconds and the other DDS inputs after 5 seconds. Angular rate i
 an absolute orientation. Modeart supplies the arm64 shared C++ runtime for the TOGG JNI
 libraries. Apps integrating this provider separately must also package a compatible
 `libc++_shared.so`. The DDS libraries are from NevaXR-Media/rnd-jdds at `35b8931`.
+
+## TOGG charging, tires and lighting
+
+Each key supports a Boolean companion with the suffix `:AVAILABLE`. When unavailable, the signal carries no value. Gate the authored Rive Boolean with its availability companion.
+
+| Exact key | Rive type | Source |
+| --- | --- | --- |
+| `SENSOR:CHARGE_PORT_CONNECTED:RAW` | Boolean | Android EV_CHARGE_PORT_CONNECTED |
+| `SENSOR:CHARGING_ACTIVE:RAW` | Boolean | Android EV_CHARGE_STATE |
+| `SENSOR:TIRE_PRESSURE_FRONT_LEFT:RAW` | Number | BCM_Tyre_Pres.TPMSFtLtPres |
+| `SENSOR:TIRE_TEMPERATURE_FRONT_LEFT:RAW` | Number | BCM_Tyre_Temp.TPMSFtLtTemp |
+| `SENSOR:DOOR_AJAR_FRONT_LEFT:RAW` | Number | BCM_02.DoorFtLtAjarStat |
+| `SENSOR:TIRE_PRESSURE_FRONT_RIGHT:RAW` | Number | BCM_Tyre_Pres.TPMSFtRtPres |
+| `SENSOR:TIRE_TEMPERATURE_FRONT_RIGHT:RAW` | Number | BCM_Tyre_Temp.TPMSFtRtTemp |
+| `SENSOR:DOOR_AJAR_FRONT_RIGHT:RAW` | Number | BCM_02.DoorFtRtAjarStat |
+| `SENSOR:TIRE_PRESSURE_REAR_LEFT:RAW` | Number | BCM_Tyre_Pres.TPMSRrLtPres |
+| `SENSOR:TIRE_TEMPERATURE_REAR_LEFT:RAW` | Number | BCM_Tyre_Temp.TPMSRrLtTemp |
+| `SENSOR:DOOR_AJAR_REAR_LEFT:RAW` | Number | BCM_02.DoorRrLtAjarStat |
+| `SENSOR:TIRE_PRESSURE_REAR_RIGHT:RAW` | Number | BCM_Tyre_Pres.TPMSRrRtPres |
+| `SENSOR:TIRE_TEMPERATURE_REAR_RIGHT:RAW` | Number | BCM_Tyre_Temp.TPMSRrRtTemp |
+| `SENSOR:DOOR_AJAR_REAR_RIGHT:RAW` | Number | BCM_02.DoorRrRtAjarStat |
+| `SENSOR:LOW_BEAM:RAW` | Number | BCM_Extr_Li_Stat.LoBmStat |
+| `SENSOR:HIGH_BEAM:RAW` | Number | BCM_Extr_Li_Stat.HiBmStat |
+| `SENSOR:AUTO_LIGHT:RAW` | Number | BCM_Extr_Li_Stat.AutLiStat |
+| `SENSOR:TURN_SIGNAL_LEFT:RAW` | Number | BCM_Extr_Li_Stat.TrngLiLtStat |
+| `SENSOR:TURN_SIGNAL_RIGHT:RAW` | Number | BCM_Extr_Li_Stat.TrngLiRtStat |
+| `SENSOR:HAZARD_LIGHT:RAW` | Number | BCM_Extr_Li_Stat.HzrdLiStat |
+| `SENSOR:CABIN_AMBIENT_COLOR:RAW` | Number | BCM_01.AmbtLiColNoHmiStat |
+| `SENSOR:CABIN_AMBIENT_INTENSITY:RAW` | Number | BCM_01.AmbtLiIntHmiStat |
+| `SENSOR:CABIN_AMBIENT_SWITCH:RAW` | Number | BCM_01.AmbtLiSwtHmiStat |
+| `SENSOR:CABIN_DIM_LEVEL:RAW` | Number | BCM_Dim_Lvl.DimLvl |
+
+Active charging is true for CHARGING, false for FULLY_CHARGED, NOT_CHARGING and a reported charging fault (STATE_ERROR). Unknown state, missing permission and failed reads yield unavailable. The driving session captured an unplugged snapshot. Charging transitions await a plugged-in test. Tire units and BCM codes are raw. Door signals were steady in the recording.

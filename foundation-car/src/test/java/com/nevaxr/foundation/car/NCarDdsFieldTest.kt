@@ -5,6 +5,18 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class NCarDdsFieldTest {
+    @Test fun chargeStateDistinguishesNegativeFromUnavailable() {
+        fun project(raw: Int) = chargingSignal.project(NCarReading.Available(raw, NCarReadingSource.VEHICLE))
+        assertEquals(NCarSignalValue.Boolean(true), project(1).value)
+        for (raw in listOf(2, 3, 4)) assertEquals(NCarSignalValue.Boolean(false), project(raw).value)
+        for (sample in listOf(project(0), project(99), chargingSignal.project(NCarReading.Unavailable("Read failed")),
+            plugSignal.project(NCarReading.Unavailable("Permission missing")))) {
+            assertEquals(NCarSignalStatus.UNAVAILABLE, sample.status)
+            assertNull(sample.value)
+        }
+        assertEquals(NCarSignalValue.Boolean(false), plugSignal.project(NCarReading.Available(false, NCarReadingSource.VEHICLE)).value)
+    }
+
     @Test fun wheelQualityIsIndependentAndChargeIsBounded() {
         val wheels = JSONObject("""{"FrameE2EState":0,"WhlSpdFtLt":1,"WhlSpdFtRt":2,"WhlSpdFtLtQf":1,"WhlSpdFtRtQf":0}""")
         assertNull(NCarDdsField.WHEEL_FL.decode(wheels))

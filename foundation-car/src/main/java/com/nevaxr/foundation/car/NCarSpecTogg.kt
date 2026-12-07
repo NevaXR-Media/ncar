@@ -1,10 +1,24 @@
 package com.nevaxr.foundation.car
 
 import android.car.hardware.CarPropertyValue
+import android.car.hardware.property.EvChargeState
 import com.nevaxr.foundation.car.device.NCarDoorState
 import timber.log.Timber
 
 const val NCAR_TOGG_BRAND = "Togg"
+
+internal val plugSignal = NCarSignal(plugDescriptor, NVhalProperty.raw<Boolean, Boolean>(NVhalKey.EV_CHARGE_PORT_CONNECTED) { it.value }) {
+  NCarSignalValue.Boolean(it)
+}
+
+internal val chargingSignal = NCarSignal(chargingDescriptor, NVhalProperty.raw<Int, Int>(NVhalKey.EV_CHARGE_STATE) { it.value }) { state ->
+  val active = when (state) {
+    EvChargeState.STATE_CHARGING -> true
+    EvChargeState.STATE_FULLY_CHARGED, EvChargeState.STATE_NOT_CHARGING, EvChargeState.STATE_ERROR -> false
+    else -> error("Unknown EV charge state: $state")
+  }
+  NCarSignalValue.Boolean(active)
+}
 
 object NCarSpecTogg : NCarSpecGeneric {
   private object VendorKeys {
@@ -38,7 +52,7 @@ object NCarSpecTogg : NCarSpecGeneric {
   override val specName = "Togg"
   override val signalKeys = NCarToggSignalKeys
   override val signals: List<NCarSignal<*>> by lazy {
-    standardSignals() + NCarSignal(netPowerDescriptor, NVhalProperty.float(NVhalKey.EV_BATTERY_INSTANTANEOUS_CHARGE_RATE)) { mw ->
+    standardSignals() + listOf(plugSignal, chargingSignal) + NCarSignal(netPowerDescriptor, NVhalProperty.float(NVhalKey.EV_BATTERY_INSTANTANEOUS_CHARGE_RATE)) { mw ->
       NCarSignalValue.Number(mw / 1_000_000f)
     } + NCarDdsField.entries.map { NCarSignal(it.descriptor, it) { value -> NCarSignalValue.Number(value) } } + NCarSignal(
       courseDescriptor,
