@@ -29,10 +29,11 @@ internal fun standardDescriptors(keys: NCarSignalKeys, maxKmh: Float): List<NCar
     add(NCarSignalDescriptor(keys.ambientLight, NCarSignalType.TEXT, choices = NCarAmbientColor.entries.map { it.name }))
 }
 
+internal val netPowerDescriptor = NCarSignalDescriptor("SENSOR:BATTERY_NET_POWER:KW", NCarSignalType.NUMBER, "KW")
 internal val courseDescriptor = NCarSignalDescriptor(NCarToggSignalKeys.courseDegrees, NCarSignalType.NUMBER, "DEGREE", 0f..Math.nextDown(360f))
 internal val driveModeDescriptor = NCarSignalDescriptor(NCarToggSignalKeys.drivingMode, NCarSignalType.TEXT,
     choices = listOf("ECO", "COMFORT", "SPORT", "UNKNOWN"))
 
 val toggSignalCatalog: List<NCarSignalDescriptor> by lazy {
-    standardDescriptors(NCarToggSignalKeys, toggMaxMetersPerSecond * 3.6f) + listOf(courseDescriptor, driveModeDescriptor)
+    standardDescriptors(NCarToggSignalKeys, toggMaxMetersPerSecond * 3.6f) + listOf(courseDescriptor, driveModeDescriptor, netPowerDescriptor) + NCarDdsField.entries.map { it.descriptor }
 }

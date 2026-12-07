@@ -188,6 +188,8 @@ class NCarService<BaseCarSpec : NCarSpec, CarState>(
       return Builder<NCarSpecGeneric, CarState>(scope)
         .addCarSpec(spec)
         .apply {
+          val ddsFields = NCarDdsField.entries.filter { selectedSignals?.contains(it.descriptor.key) == true }
+          if (ddsFields.isNotEmpty()) addProvider { NCarDdsProvider(scope, ddsFields) }
           if (selectedSignals == null || spec.signalKeys.courseDegrees in selectedSignals)
             addProvider { NCarCourseProvider(context, scope) }
         }

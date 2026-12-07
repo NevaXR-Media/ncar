@@ -132,3 +132,26 @@ hardware access. New car commands require an explicit shared dispatcher implemen
 ### Course over ground
 
 `SENSOR:COURSE:DEGREES` is a Number measuring direction of travel clockwise from true north (0 inclusive, 360 exclusive). Bind `SENSOR:COURSE:DEGREES:AVAILABLE` as a Boolean to distinguish north from a missing reading. The TOGG provider needs precise location, a GPS provider and a fix with bearing less than five seconds old. It never substitutes screen rotation or compass heading.
+
+## TOGG motion inputs for native Rive
+
+Declare each input as a Number in the artboard view model. Its optional Boolean companion
+uses the same name followed by `:AVAILABLE`. The native Modeart player subscribes to
+the fields declared by the running artwork. Multiple inputs on one DDS topic share a reader.
+
+| Input | Source | Interpretation |
+| --- | --- | --- |
+| `SENSOR:YAW_RATE:RAW`, `SENSOR:ROLL_RATE:RAW`, `SENSOR:PITCH_RATE:RAW` | ACM IMU | Angular rates in vendor units |
+| `SENSOR:LATERAL_ACCELERATION:RAW`, `SENSOR:LONGITUDINAL_ACCELERATION:RAW`, `SENSOR:VERTICAL_ACCELERATION:RAW` | ACM IMU | Acceleration in vendor units |
+| `SENSOR:ACCELERATOR_PEDAL:NORMALIZED` | VCU pedal position | Released = 0, full pedal = 1 |
+| `SENSOR:BRAKE_PEDAL_TRAVEL:RAW` | IBB pedal travel | Vendor units |
+| `SENSOR:AMBIENT_BRIGHTNESS:RAW` | BCM rain/light sensor | Vendor units |
+| `SENSOR:BATTERY_NET_POWER:KW` | Android EV instantaneous charge rate | Signed kW, preserving Android polarity |
+
+The vehicle session delivered each IMU axis about once every two seconds. Animate between
+observations in Rive where appropriate. Use availability for the idle transition.
+The host accepts only the quality states seen in the vehicle recording and expires the
+pedal after 1.5 seconds and the other DDS inputs after 5 seconds. Angular rate is not
+an absolute orientation. Modeart supplies the arm64 shared C++ runtime for the TOGG JNI
+libraries. Apps integrating this provider separately must also package a compatible
+`libc++_shared.so`. The DDS libraries are from NevaXR-Media/rnd-jdds at `35b8931`.

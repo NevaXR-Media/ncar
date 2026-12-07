@@ -38,7 +38,9 @@ object NCarSpecTogg : NCarSpecGeneric {
   override val specName = "Togg"
   override val signalKeys = NCarToggSignalKeys
   override val signals: List<NCarSignal<*>> by lazy {
-    standardSignals() + NCarSignal(
+    standardSignals() + NCarSignal(netPowerDescriptor, NVhalProperty.float(NVhalKey.EV_BATTERY_INSTANTANEOUS_CHARGE_RATE)) { mw ->
+      NCarSignalValue.Number(mw / 1_000_000f)
+    } + NCarDdsField.entries.map { NCarSignal(it.descriptor, it) { value -> NCarSignalValue.Number(value) } } + NCarSignal(
       courseDescriptor,
       CourseProperty,
     ) { NCarSignalValue.Number(it) } + NCarSignal(
@@ -47,6 +49,7 @@ object NCarSpecTogg : NCarSpecGeneric {
     ) { value -> NCarSignalValue.Text(value.name) }
   }
   override fun providers(carService: NCarServiceBase) = buildList {
+    carService.propertyProviderOfOrNull(NCarDdsProvider::class)?.let(::add)
     carService.propertyProviderOfOrNull(NCarCourseProvider::class)?.let(::add)
     carService.propertyProviderOfOrNull(NVhalProvider::class)?.let(::add)
     carService.propertyProviderOfOrNull(DemoPropertyProvider::class)?.let(::add)
