@@ -32,7 +32,8 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "nfoundation-car"
-include(":app")
+// Consumers of the SDK do not need the signed vehicle demo.
+if (gradle.parent == null) include(":app")
 include(":foundation-car")
 
 include(":foundation-car-scene")
