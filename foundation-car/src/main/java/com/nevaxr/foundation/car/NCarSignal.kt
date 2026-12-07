@@ -38,6 +38,16 @@ data class NCarSignalDescriptor(
   val availabilityKey: String get() = "$key:AVAILABLE"
 }
 
+/** Parse a scalar editor value using the same descriptor that declares the vehicle signal. */
+fun NCarSignalDescriptor.parseScalar(raw: String): NCarSignalValue? = when (type) {
+  NCarSignalType.NUMBER -> raw.toFloatOrNull()
+    ?.takeIf { it.isFinite() && (range == null || it in range) }
+    ?.let { NCarSignalValue.Number(it) }
+  NCarSignalType.BOOLEAN -> raw.toBooleanStrictOrNull()?.let { NCarSignalValue.Boolean(it) }
+  NCarSignalType.TEXT -> raw.takeIf { choices.isEmpty() || it in choices }?.let { NCarSignalValue.Text(it) }
+  NCarSignalType.NUMBERS, NCarSignalType.BOOLEANS -> null
+}
+
 data class NCarSignalSample(
   val key: String,
   val status: NCarSignalStatus,

@@ -53,8 +53,7 @@ fun NCarSpecGeneric.standardSignals(): List<NCarSignal<*>> = buildList {
     doorState,
   ) { NCarSignalValue.Booleans(it.values()) })
   add(NCarSignal(
-    NCarSignalDescriptor(keys.windows, NCarSignalType.NUMBERS, "%", 0f..100f,
-      elements = carPositions),
+    descriptors.getValue(keys.windows),
     windowState,
   ) { NCarSignalValue.Numbers(it.values()) })
   // Scalars let native scene runtimes bind each element without understanding array payloads.

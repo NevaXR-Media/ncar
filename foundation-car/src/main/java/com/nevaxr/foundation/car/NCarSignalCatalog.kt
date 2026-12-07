@@ -19,8 +19,8 @@ internal fun standardDescriptors(keys: NCarSignalKeys, maxKmh: Float): List<NCar
         flag("${keys.doors}:$it")
         number("${keys.windows}:$it", "%", 0f..100f)
     }
-    number(keys.batteryEnergy, "WH")
-    number(keys.batteryCapacity, "KWH")
+    number(keys.batteryEnergy, "WH", 0f..Float.MAX_VALUE)
+    number(keys.batteryCapacity, "KWH", 0f..Float.MAX_VALUE)
     listOf(keys.hvacStatus, keys.hvacDualStatus, keys.hvacMaxStatus).forEach(::flag)
     number(keys.interiorTemperature, "C")
     number(keys.exteriorTemperature, "C")
@@ -29,7 +29,7 @@ internal fun standardDescriptors(keys: NCarSignalKeys, maxKmh: Float): List<NCar
     add(NCarSignalDescriptor(keys.ambientLight, NCarSignalType.TEXT, choices = NCarAmbientColor.entries.map { it.name }))
 }
 
-internal val courseDescriptor = NCarSignalDescriptor(NCarToggSignalKeys.courseDegrees, NCarSignalType.NUMBER, "DEGREE", 0f..360f)
+internal val courseDescriptor = NCarSignalDescriptor(NCarToggSignalKeys.courseDegrees, NCarSignalType.NUMBER, "DEGREE", 0f..Math.nextDown(360f))
 internal val driveModeDescriptor = NCarSignalDescriptor(NCarToggSignalKeys.drivingMode, NCarSignalType.TEXT,
     choices = listOf("ECO", "COMFORT", "SPORT", "UNKNOWN"))
 

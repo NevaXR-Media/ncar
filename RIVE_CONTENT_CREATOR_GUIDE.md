@@ -39,8 +39,9 @@ Read the [complete key reference](RIVE_CAR_KEYS.md) for types, values, and avail
    to false. Give the value property a sensible visual fallback, such as speed zero.
 4. Bind those properties to your animation or logic. The content decides what speed,
    temperature, door state, and other readings do visually.
-5. Give the Android developer the list of sensor keys you require. A property declaration
-   alone does not subscribe to a car sensor; the app must select it in the bridge.
+5. Open the export in Modeart testing or staging. **Eserin kullandıkları** lists the
+   signals discovered in the active artboard. Correct any unknown key or type mismatch
+   shown above the controls. Toggle **Veri var** off and on to test the visual fallback.
 
 Generic speed is a magnitude from 0 to 1, not km/h. To distinguish forward/reverse,
 use `SENSOR:GEAR:NORMALIZED` alongside it. Animation rate and behavior belong to content.
@@ -116,8 +117,9 @@ to call. The host subscribes to these properties once through the shared bridge.
 
 ## Hand-off to the app developer
 
-Deliver an exported `.riv` file (bundled asset or HTTPS URL), the input keys your content
-uses, and whether it emits the ambient command pair. The bridge does not require any
+For Modeart, deliver a ZIP with one runtime `.riv` at its root and select
+`ASSET_TYPE=RIVE`. Modeart discovers inputs from the default artboard. Other hosts
+can explicitly choose their own subscriptions. The bridge does not require any
 particular visual object. Declare outputs only if your content uses them, and ask the
 host to enable ambient commands only for such content.
 
@@ -154,3 +156,15 @@ per content load/target, pass its `outputVariables` to `NScene`, and send each e
 on reload or source change; cancel work when the content is disposed. Keep input and
 output properties separate. The same dispatcher accepts WebGL `scene.variables` data
 maps with the identical keys and value types.
+
+
+## Adding a new observation to Modeart
+
+1. Define a scalar descriptor in the ncar catalog with a unique `SENSOR:` key, type,
+   unit and optional numeric range or text choices. Empty text choices permit free text.
+2. Reuse that descriptor when binding the live vehicle property in the car spec.
+   Declare the provider's permissions and availability behavior. A simulator can exercise
+   the contract before hardware is available.
+3. Add the exact property to the default Rive View Model and bind the visual response.
+   The device panel builds an editor from the catalog. Test valid values, boundary values
+   and missing data. Test the live provider separately on the vehicle.
