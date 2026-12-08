@@ -1,21 +1,22 @@
 package com.nevaxr.foundation.car
 
 import android.os.SystemClock
-import android.system.Os
 import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledFuture
 import java.util.concurrent.TimeUnit
-import java.util.function.Consumer
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import org.json.JSONException
 import org.json.JSONObject
 import timber.log.Timber
-import tr.com.togg.jdds.DdsContext
 
 /** One native reader per requested topic. All native lifecycle operations run in order off the UI thread. */
-internal class NCarDdsProvider(val scope: CoroutineScope, fields: List<NCarDdsField>) : NCarPropertyProvider {
+internal class NCarDdsProvider(
+    val scope: CoroutineScope,
+    fields: List<NCarDdsField>,
+    private val transport: NCarDdsTransport,
+) : NCarPropertyProvider {
     private val worker = Executors.newSingleThreadScheduledExecutor { task -> Thread(task, "ncar-dds") }
     private val states = fields.associateWith { MutableStateFlow<NCarReading<Float>>(NCarReading.Unavailable("Waiting for DDS")) }
     private val groups = fields.groupBy { it.topic }.mapValues { (_, list) -> list.groupBy { it.frame } }
@@ -23,8 +24,7 @@ internal class NCarDdsProvider(val scope: CoroutineScope, fields: List<NCarDdsFi
     private var generation = 0L
     private var running = false
     private var released = false
-    private var context = 0L
-    private val readers = mutableMapOf<Long, Consumer<String>>()
+    private var connection: NCarDdsConnection? = null
     private var watchdog: ScheduledFuture<*>? = null
 
     fun state(field: NCarDdsField): StateFlow<NCarReading<Float>> = states.getValue(field)
@@ -37,14 +37,12 @@ internal class NCarDdsProvider(val scope: CoroutineScope, fields: List<NCarDdsFi
         worker.execute {
             if (!isCurrent(session)) return@execute
             try {
-                Os.setenv("CYCLONEDDS_URI", "<CycloneDDS><Domain Id=\"any\"><General><NetworkInterfaceAddress>eth0</NetworkInterfaceAddress></General></Domain></CycloneDDS>", true)
-                context = DdsContext.createDdsJavaContext()
-                check(context != 0L) { "DDS context unavailable" }
+                val opened = transport.open()
+                connection = opened
                 for ((topic, frames) in groups) {
-                    val callback = Consumer<String> { json -> receive(session, frames, json) }
                     try {
-                        val reader = DdsContext.openDdsJsonReader(context, topic, callback)
-                        if (reader != 0L) readers[reader] = callback else Timber.w("DDS reader unavailable for %s", topic)
+                        if (!opened.subscribe(topic) { json -> receive(session, frames, json) })
+                            Timber.w("DDS reader unavailable for %s", topic)
                     } catch (e: RuntimeException) {
                         Timber.w(e, "DDS reader unavailable for %s", topic)
                     }
@@ -92,11 +90,9 @@ internal class NCarDdsProvider(val scope: CoroutineScope, fields: List<NCarDdsFi
         worker.execute {
             watchdog?.cancel(false)
             watchdog = null
-            if (context != 0L) {
-                readers.keys.forEach { DdsContext.destroyDdsJsonReader(context, it) }
-                readers.clear()
-                DdsContext.destroyDdsJavaContext(context)
-                context = 0L
+            connection?.let { opened ->
+                connection = null
+                try { opened.close() } catch (e: RuntimeException) { Timber.w(e, "DDS close failed") }
             }
         }
     }

@@ -13,7 +13,7 @@ android {
     }
 }
 dependencies {
-    implementation(project(":foundation-car"))
+    implementation(project(":foundation-car-dds"))
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation("androidx.test:runner:1.7.0")
 }

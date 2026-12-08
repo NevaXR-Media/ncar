@@ -1,16 +1,28 @@
 # DDS native runtime
 
-`foundation-car` depends at runtime on **foundation-car-runtime**. That small Android
+DDS is optional. `foundation-car` contains no native code; apps that only read VHAL/GNSS
+signals depend on it alone. Vehicle DDS signals need **foundation-car-dds**, which holds the
+TOGG JNI bindings (arm64-v8a only) and must be passed explicitly:
+
+```kotlin
+implementation("com.nevaxr:foundation-car-dds:<released-version>")
+
+NCarService.buildAndroidAutoGeneric(context, scope, true, selectedSignals, NCarToggDdsTransport) { ... }
+```
+
+Without the transport, requested DDS signals stay unavailable and a warning is logged.
+
+`foundation-car-dds` depends at runtime on **foundation-car-runtime**. That small Android
 library stages arm64 `libc++_shared.so` and the toolchain notice directly from the official
 **NDK 27.3.13750724**. Generated binaries are build outputs, not copied from Rive or
 checked into the repository. `foundation-car-runtime` is published alongside the other
-two ncar libraries, so standalone consumers do not need to depend on Rive.
+ncar libraries, so standalone consumers do not need to depend on Rive.
 
 An application must select one compatible shared STL provider. Modeart already receives
 one from Rive and explicitly excludes the default ncar provider:
 
 ```kotlin
-implementation("com.nevaxr:foundation-car-scene:<released-version>") {
+implementation("com.nevaxr:foundation-car-dds:<released-version>") {
     exclude(group = "com.nevaxr", module = "foundation-car-runtime")
 }
 ```

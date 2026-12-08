@@ -357,6 +357,11 @@ it is not relabeled as the legacy percentage signal.
 The optional `:foundation-car-scene` connects `NCarSpecGeneric` car data to native Rive
 or WebGL. The core `:foundation-car` has no rendering dependency. Spline is removed.
 
+Vehicle DDS signals are also optional: add `:foundation-car-dds` and pass
+`NCarToggDdsTransport` to `buildAndroidAutoGeneric` (see [NATIVE_RUNTIME.md](NATIVE_RUNTIME.md)).
+The core module ships no native libraries. Without a sibling `nfoundation-android` checkout
+the core and DDS modules still build; only `:foundation-car-scene` is skipped.
+
 - [Usage and testing](SCENES.md): local SDK setup, Compose integration, commands, and demo checks.
 - [Module README](foundation-car-scene/README.md): a minimal integration example.
 - [Content creator guide](RIVE_CONTENT_CREATOR_GUIDE.md): how to author a compatible `.riv`.

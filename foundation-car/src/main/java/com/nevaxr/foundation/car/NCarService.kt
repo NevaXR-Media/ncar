@@ -173,13 +173,15 @@ class NCarService<BaseCarSpec : NCarSpec, CarState>(
       scope: CoroutineScope,
       forceInitialPropertyRead: Boolean = false,
       carStateBuilder: (NCar<NCarSpecGeneric, CarState>) -> CarState
-    ) = buildAndroidAutoGeneric(context, scope, forceInitialPropertyRead, null, carStateBuilder)
+    ): NCarService<NCarSpecGeneric, CarState> =
+      buildAndroidAutoGeneric(context, scope, forceInitialPropertyRead, selectedSignals = null, carStateBuilder = carStateBuilder)
 
     fun <CarState> buildAndroidAutoGeneric(
       context: Context,
       scope: CoroutineScope,
       forceInitialPropertyRead: Boolean = false,
       selectedSignals: Set<String>?,
+      ddsTransport: NCarDdsTransport? = null,
       carStateBuilder: (NCar<NCarSpecGeneric, CarState>) -> CarState
     ): NCarService<NCarSpecGeneric, CarState> {
       val spec = if (selectedSignals == null) NCarSpecTogg else object : NCarSpecGeneric by NCarSpecTogg {
@@ -189,7 +191,10 @@ class NCarService<BaseCarSpec : NCarSpec, CarState>(
         .addCarSpec(spec)
         .apply {
           val ddsFields = requestedDdsFields(selectedSignals)
-          if (ddsFields.isNotEmpty()) addProvider { NCarDdsProvider(scope, ddsFields) }
+          if (ddsFields.isNotEmpty()) {
+            if (ddsTransport != null) addProvider { NCarDdsProvider(scope, ddsFields, ddsTransport) }
+            else Timber.w("DDS signals requested without foundation-car-dds transport; they stay unavailable")
+          }
           if (selectedSignals == null || spec.signalKeys.courseDegrees in selectedSignals)
             addProvider { NCarCourseProvider(context, scope) }
         }

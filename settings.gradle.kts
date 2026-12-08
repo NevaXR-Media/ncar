@@ -36,24 +36,28 @@ rootProject.name = "nfoundation-car"
 if (providers.gradleProperty("includeDemo").orNull == "true") include(":app")
 include(":foundation-car")
 
-include(":foundation-car-scene")
+include(":foundation-car-dds")
 
-// A published version explicitly opts out of the local SDK checkout.
-// The standard sibling layout works in Android Studio and CLI without additional flags.
-if (!providers.gradleProperty("nfoundationVersion").isPresent) {
-    val checkout = file(
-        providers.gradleProperty("nfoundationAndroidDir").orElse("../nfoundation-android").get()
-    )
-    check(checkout.resolve("nui-scene/build.gradle.kts").isFile) {
-        "Scene SDK modules were not found in $checkout. Check out nfoundation-android beside this " +
-            "repository, set nfoundationAndroidDir to its location, or set nfoundationVersion " +
-            "to a published SDK release containing nui-scene."
-    }
-    includeBuild(checkout) {
-        dependencySubstitution {
-            substitute(module("com.nevaxr:nui-scene")).using(project(":nui-scene"))
+// The scene module needs nui-scene from nfoundation-android: either a published version
+// (-PnfoundationVersion) or a local checkout (sibling by default, or -PnfoundationAndroidDir).
+// Without either, the core car modules still build and the scene module is skipped.
+val nfoundationCheckout = file(
+    providers.gradleProperty("nfoundationAndroidDir").orElse("../nfoundation-android").get()
+)
+when {
+    providers.gradleProperty("nfoundationVersion").isPresent -> include(":foundation-car-scene")
+    nfoundationCheckout.resolve("nui-scene/build.gradle.kts").isFile -> {
+        include(":foundation-car-scene")
+        includeBuild(nfoundationCheckout) {
+            dependencySubstitution {
+                substitute(module("com.nevaxr:nui-scene")).using(project(":nui-scene"))
+            }
         }
     }
+    else -> logger.warn(
+        "ncar: nfoundation-android was not found at $nfoundationCheckout; skipping :foundation-car-scene. " +
+            "Set nfoundationAndroidDir or nfoundationVersion to build it."
+    )
 }
 
 include(":foundation-car-runtime")

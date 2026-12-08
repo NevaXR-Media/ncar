@@ -44,7 +44,7 @@ jobs:
       - name: Test and build SDKs without the signed demo
         run: |
           python3 -m unittest discover -s scripts -p 'test_*.py'
-          ./gradlew --no-daemon -PnfoundationAndroidDir="$GITHUB_WORKSPACE/.sdk/nfoundation-android" -PincludeNativeSmoke=true :foundation-car:testDebugUnitTest :foundation-car-scene:testDebugUnitTest :foundation-car:assembleRelease :foundation-car-scene:assembleRelease :foundation-car-runtime:assembleRelease :native-smoke:assembleDebug :native-smoke:assembleDebugAndroidTest
+          ./gradlew --no-daemon -PnfoundationAndroidDir="$GITHUB_WORKSPACE/.sdk/nfoundation-android" -PincludeNativeSmoke=true :foundation-car:testDebugUnitTest :foundation-car-scene:testDebugUnitTest :foundation-car:assembleRelease :foundation-car-scene:assembleRelease :foundation-car-runtime:assembleRelease :foundation-car-dds:assembleRelease :native-smoke:assembleDebug :native-smoke:assembleDebugAndroidTest
           python3 scripts/verify_native_runtime.py --archive native-smoke/build/outputs/apk/debug/native-smoke-debug.apk --forbid-rive > native-compatibility.json
           cat native-compatibility.json
       - uses: actions/upload-artifact@v4
@@ -84,9 +84,9 @@ jobs:
           FOUNDATION_VERSION: ${{ steps.release.outputs.foundation_version }}
           PAGE_SIZE: ${{ steps.release.outputs.native_page_size }}
         run: |
-          ./gradlew --no-daemon -PnfoundationVersion="$FOUNDATION_VERSION" :foundation-car:assembleRelease :foundation-car-scene:assembleRelease :foundation-car-runtime:assembleRelease
+          ./gradlew --no-daemon -PnfoundationVersion="$FOUNDATION_VERSION" :foundation-car:assembleRelease :foundation-car-scene:assembleRelease :foundation-car-runtime:assembleRelease :foundation-car-dds:assembleRelease
           python3 scripts/verify_native_runtime.py --runtime foundation-car-runtime/build/generated/nativeRuntime/jni/arm64-v8a/libc++_shared.so --page-size "$PAGE_SIZE"
-      - name: Publish all three ncar modules
+      - name: Publish all four ncar modules
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITHUB_ACTOR: ${{ github.actor }}
@@ -96,6 +96,7 @@ jobs:
           :foundation-car:publishReleasePublicationToGitHubPackagesRepository
           :foundation-car-scene:publishReleasePublicationToGitHubPackagesRepository
           :foundation-car-runtime:publishReleasePublicationToGitHubPackagesRepository
+          :foundation-car-dds:publishReleasePublicationToGitHubPackagesRepository
       - name: Tag successful publication
         env:
           RELEASE_VERSION: ${{ steps.release.outputs.version }}

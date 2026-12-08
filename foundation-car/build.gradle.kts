@@ -37,7 +37,6 @@ android {
 }
 
 dependencies {
-    runtimeOnly(project(":foundation-car-runtime"))
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.compose.ui)
 

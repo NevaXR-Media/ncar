@@ -109,7 +109,7 @@ if __name__ == '__main__':
             if args.forbid_rive and 'librive-android.so' in files:
                 raise ValueError('Smoke APK must not contain Rive')
         else:
-            directory = Path(__file__).resolve().parents[1] / 'foundation-car/src/main/jniLibs/arm64-v8a'
+            directory = Path(__file__).resolve().parents[1] / 'foundation-car-dds/src/main/jniLibs/arm64-v8a'
             files = {file.name: file.read_bytes() for file in directory.glob('*.so')}
             if args.runtime:
                 files['libc++_shared.so'] = args.runtime.read_bytes()
