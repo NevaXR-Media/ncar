@@ -39,6 +39,5 @@ google-services.json
 github.properties
 keystore.properties
 
-# Generated CI helpers and private dependency checkout
+# Python bytecode from scripts/
 __pycache__/
-.sdk/

@@ -5,7 +5,7 @@ signals depend on it alone. Vehicle DDS signals need **foundation-car-dds**, whi
 TOGG JNI bindings (arm64-v8a only) and must be passed explicitly:
 
 ```kotlin
-implementation("com.nevaxr:foundation-car-dds:<released-version>")
+implementation(project(":foundation-car-dds")) // or com.nevaxr:foundation-car-dds:local via a composite
 
 NCarService.buildAndroidAutoGeneric(context, scope, true, selectedSignals, NCarToggDdsTransport) { ... }
 ```
@@ -15,14 +15,13 @@ Without the transport, requested DDS signals stay unavailable and a warning is l
 `foundation-car-dds` depends at runtime on **foundation-car-runtime**. That small Android
 library stages arm64 `libc++_shared.so` and the toolchain notice directly from the official
 **NDK 27.3.13750724**. Generated binaries are build outputs, not copied from Rive or
-checked into the repository. `foundation-car-runtime` is published alongside the other
-ncar libraries, so standalone consumers do not need to depend on Rive.
+checked into the repository, so standalone consumers do not need to depend on Rive.
 
 An application must select one compatible shared STL provider. Modeart already receives
 one from Rive and explicitly excludes the default ncar provider:
 
 ```kotlin
-implementation("com.nevaxr:foundation-car-dds:<released-version>") {
+implementation("com.nevaxr:foundation-car-dds:local") {
     exclude(group = "com.nevaxr", module = "foundation-car-runtime")
 }
 ```
@@ -47,22 +46,14 @@ It verifies class absence for Rive and loads the real DDS JNI dependency chain. 
 not open DDS topics or a network context, request vehicle permissions or write vehicle state.
 The local S23 test passed on a 4096-byte page-size device; this is not a 16 KB device test.
 
-## Current platform support and outstanding vendor work
+## Platform support
 
-`version.properties` declares `NATIVE_PAGE_SIZE=4096`. The five supplied TOGG DDS binaries
-are arm64 and 4 KB aligned. There are no buildable vendor sources or 16 KB replacements
-in this checkout. Local candidate search found two JDDS binary versions, both 4 KB aligned.
-The official NDK runtime does **not** make those vendor binaries 16 KB compatible.
-
-For 16 KB support obtain rebuilt vendor DDS libraries (including their dependency chain),
-then change the declared support only after:
-
-```sh
-python3 scripts/verify_native_runtime.py --runtime foundation-car-runtime/build/generated/nativeRuntime/jni/arm64-v8a/libc++_shared.so --page-size 16384
-```
-
-passes and the JNI smoke test runs on a real 16 KB environment. Changing ELF headers or
-ZIP alignment alone is not a replacement for rebuilding and validating the vendor binaries.
+The five supplied TOGG DDS binaries are arm64 and 4 KB aligned, and no rebuilt vendor
+binaries are expected. DDS is therefore supported only on 4 KB page-size devices; the
+verification script defaults to `--page-size 4096`. On a 16 KB device the vendor libraries
+cannot load: the provider catches the `LinkageError`, logs a warning and reports the DDS
+signals as unavailable. The official NDK runtime does not change this, and patching ELF
+headers or ZIP alignment is not a substitute for rebuilt binaries.
 
 References: [Android shared STL](https://developer.android.com/ndk/guides/cpp-support),
 [JNI middleware packaging](https://developer.android.com/ndk/guides/middleware-vendors),

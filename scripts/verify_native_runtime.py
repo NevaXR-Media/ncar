@@ -6,7 +6,6 @@ import json
 from pathlib import Path
 import struct
 import zipfile
-from release_metadata import load_properties
 
 VENDOR = {'libjdds_arm64-v8a.so', 'libddsc.so', 'libddscxx.so',
           'libddstool_arm64-v8a.so', 'libtogg_utils_arm64-v8a.so'}
@@ -98,7 +97,7 @@ if __name__ == '__main__':
     parser.add_argument('--archive', type=Path, help='APK or AAR to inspect')
     parser.add_argument('--runtime', type=Path, help='Official NDK shared STL for source-library validation')
     parser.add_argument('--page-size', type=int, choices=[4096, 16384],
-                        default=int(load_properties(Path(__file__).resolve().parents[1] / 'version.properties')['NATIVE_PAGE_SIZE']))
+                        default=4096, help='Supported page size; the TOGG DDS binaries are 4 KB aligned.')
     parser.add_argument('--forbid-rive', action='store_true')
     args = parser.parse_args()
     try:

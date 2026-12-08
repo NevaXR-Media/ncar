@@ -19,15 +19,6 @@ dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
-        if (providers.gradleProperty("nfoundationVersion").isPresent) {
-            maven {
-                url = uri("https://maven.pkg.github.com/NevaXR-Media/nfoundation-android")
-                credentials {
-                    username = System.getenv("PACKAGES_USERNAME") ?: System.getenv("GITHUB_ACTOR") ?: ""
-                    password = System.getenv("PACKAGES_KEY") ?: System.getenv("GITHUB_TOKEN") ?: ""
-                }
-            }
-        }
     }
 }
 
@@ -38,25 +29,23 @@ include(":foundation-car")
 
 include(":foundation-car-dds")
 
-// The scene module needs nui-scene from nfoundation-android: either a published version
-// (-PnfoundationVersion) or a local checkout (sibling by default, or -PnfoundationAndroidDir).
-// Without either, the core car modules still build and the scene module is skipped.
+// The scene module needs nui-scene from a local nfoundation-android checkout (sibling by
+// default, or -PnfoundationAndroidDir). Without it, the core car modules still build and the
+// scene module is skipped.
 val nfoundationCheckout = file(
     providers.gradleProperty("nfoundationAndroidDir").orElse("../nfoundation-android").get()
 )
-when {
-    providers.gradleProperty("nfoundationVersion").isPresent -> include(":foundation-car-scene")
-    nfoundationCheckout.resolve("nui-scene/build.gradle.kts").isFile -> {
-        include(":foundation-car-scene")
-        includeBuild(nfoundationCheckout) {
-            dependencySubstitution {
-                substitute(module("com.nevaxr:nui-scene")).using(project(":nui-scene"))
-            }
+if (nfoundationCheckout.resolve("nui-scene/build.gradle.kts").isFile) {
+    include(":foundation-car-scene")
+    includeBuild(nfoundationCheckout) {
+        dependencySubstitution {
+            substitute(module("com.nevaxr:nui-scene")).using(project(":nui-scene"))
         }
     }
-    else -> logger.warn(
+} else {
+    logger.warn(
         "ncar: nfoundation-android was not found at $nfoundationCheckout; skipping :foundation-car-scene. " +
-            "Set nfoundationAndroidDir or nfoundationVersion to build it."
+            "Set nfoundationAndroidDir to build it."
     )
 }
 
