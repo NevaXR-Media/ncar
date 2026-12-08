@@ -188,7 +188,7 @@ class NCarService<BaseCarSpec : NCarSpec, CarState>(
       return Builder<NCarSpecGeneric, CarState>(scope)
         .addCarSpec(spec)
         .apply {
-          val ddsFields = NCarDdsField.entries.filter { selectedSignals?.contains(it.descriptor.key) == true }
+          val ddsFields = requestedDdsFields(selectedSignals)
           if (ddsFields.isNotEmpty()) addProvider { NCarDdsProvider(scope, ddsFields) }
           if (selectedSignals == null || spec.signalKeys.courseDegrees in selectedSignals)
             addProvider { NCarCourseProvider(context, scope) }
@@ -213,3 +213,7 @@ class NCarService<BaseCarSpec : NCarSpec, CarState>(
     }
   }
 }
+
+/** Null preserves the legacy VHAL/GNSS service. DDS is enabled only by explicit signal keys. */
+internal fun requestedDdsFields(selectedSignals: Set<String>?): List<NCarDdsField> =
+    NCarDdsField.entries.filter { selectedSignals?.contains(it.descriptor.key) == true }

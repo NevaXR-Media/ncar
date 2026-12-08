@@ -375,7 +375,7 @@ Check out `nfoundation-android` beside this repository, using its matching
 
 ```sh
 ./gradlew :foundation-car:testDebugUnitTest :foundation-car-scene:testDebugUnitTest
-./gradlew :foundation-car-scene:assembleDebug :app:assembleDebug
+./gradlew -PincludeDemo=true :foundation-car-scene:assembleDebug :app:assembleDebug
 ```
 
 Use JDK 21 and Android SDK platform 37.2. The demo's existing build configuration reads
@@ -394,6 +394,19 @@ A plain emulator may not provide vehicle sensors or Togg vendor properties. Use 
 and performance separately on the actual vehicle. The integration and test matrix are in
 [SCENES.md](SCENES.md).
 
-Local builds are the verified consumption path. Do not assume a published version includes
-this adapter or `nui-scene`; the Foundation publishing workflow must include that artifact
-before switching to release dependencies.
+Local composite builds remain supported. Maven consumption requires a successful Foundation
+release containing `nui-scene`, followed by the three ncar modules at one version. Publication
+is manual and main-only; see [RELEASING.md](RELEASING.md).
+
+
+## Native runtime and production checks
+
+See [NATIVE_RUNTIME.md](NATIVE_RUNTIME.md) for the explicit shared C++ provider, the
+Rive-free smoke test, current 4 KB/arm64 DDS support and the outstanding 16 KB vendor
+requirement. SDK checks do not require the signed demo or a platform keystore.
+`-PincludeDemo=true` explicitly enables the existing demo; `-PincludeNativeSmoke=true`
+enables the unsigned JNI smoke test app.
+
+`selectedSignals=null` retains legacy VHAL/GNSS setup. DDS is opt-in through explicit
+signal keys; an empty set enables no DDS reader. Modeart always provides its scene's
+selected key set. See [RELEASING.md](RELEASING.md) for package and CI setup.

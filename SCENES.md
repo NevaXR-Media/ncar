@@ -79,7 +79,7 @@ For an application using these sources directly, depend on `project(":foundation
 If embedding the modules in another settings file, include `foundation-car` as well and
 substitute `com.nevaxr:nui-scene` with the Foundation composite's `:nui-scene` project.
 An explicit `-PnfoundationVersion=<version>` opts into published dependencies; use it only
-once that version is confirmed to contain `nui-scene`. This branch does not publish artifacts.
+once that version is confirmed to contain `nui-scene`. Publication is a separate manual main-only workflow; see [RELEASING.md](RELEASING.md).
 
 ## Content setup
 
@@ -111,7 +111,7 @@ From the car SDK root:
 
 ```sh
 ./gradlew :foundation-car:testDebugUnitTest :foundation-car-scene:testDebugUnitTest
-./gradlew :foundation-car-scene:assembleDebug :app:assembleDebug
+./gradlew -PincludeDemo=true :foundation-car-scene:assembleDebug :app:assembleDebug
 ```
 
 The core tests cover signal conversion, availability, lifecycle, fallback behavior, and

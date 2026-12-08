@@ -5,6 +5,12 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class NCarDdsFieldTest {
+    @Test fun ddsRequiresExplicitSelectionAndOnlyEnablesRequestedFields() {
+        assertTrue(requestedDdsFields(null).isEmpty())
+        assertTrue(requestedDdsFields(emptySet()).isEmpty())
+        assertEquals(listOf(NCarDdsField.YAW), requestedDdsFields(setOf(NCarDdsField.YAW.descriptor.key)))
+    }
+
     @Test fun chargeStateDistinguishesNegativeFromUnavailable() {
         fun project(raw: Int) = chargingSignal.project(NCarReading.Available(raw, NCarReadingSource.VEHICLE))
         assertEquals(NCarSignalValue.Boolean(true), project(1).value)

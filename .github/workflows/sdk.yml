@@ -1,0 +1,106 @@
+name: Verify and publish ncar SDKs
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish the checked-in version after validation (main only).
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+env:
+  PACKAGES_USERNAME: ${{ secrets.PACKAGES_USERNAME }}
+  PACKAGES_KEY: ${{ secrets.PACKAGES_KEY }}
+
+jobs:
+  verify:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check private SDK read credentials
+        env:
+          GH_TOKEN: ${{ secrets.PACKAGES_KEY }}
+        run: ': "${GH_TOKEN:?PACKAGES_KEY must allow reading the Foundation repository}"'
+      - uses: actions/checkout@v4
+        with:
+          repository: NevaXR-Media/nfoundation-android
+          ref: main
+          token: ${{ secrets.PACKAGES_KEY }}
+          path: .sdk/nfoundation-android
+          persist-credentials: false
+      - uses: ./.github/actions/android-setup
+        with:
+          native-runtime: 'true'
+      - name: Test and build SDKs without the signed demo
+        run: |
+          python3 -m unittest discover -s scripts -p 'test_*.py'
+          ./gradlew --no-daemon -PnfoundationAndroidDir="$GITHUB_WORKSPACE/.sdk/nfoundation-android" -PincludeNativeSmoke=true :foundation-car:testDebugUnitTest :foundation-car-scene:testDebugUnitTest :foundation-car:assembleRelease :foundation-car-scene:assembleRelease :foundation-car-runtime:assembleRelease :native-smoke:assembleDebug :native-smoke:assembleDebugAndroidTest
+          python3 scripts/verify_native_runtime.py --archive native-smoke/build/outputs/apk/debug/native-smoke-debug.apk --forbid-rive > native-compatibility.json
+          cat native-compatibility.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ncar-validation
+          path: |
+            */build/reports/tests/
+            */build/outputs/aar/*release.aar
+            native-smoke/build/outputs/apk/**/*.apk
+            native-compatibility.json
+          retention-days: 14
+
+  publish:
+    needs: verify
+    if: github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    concurrency:
+      group: ncar-package-release
+      cancel-in-progress: false
+    permissions:
+      contents: write
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: ./.github/actions/android-setup
+        with:
+          native-runtime: 'true'
+      - name: Validate release version and pinned Foundation package
+        id: release
+        run: python3 scripts/release_metadata.py
+      - name: Verify release dependencies and native support before publishing
+        env:
+          FOUNDATION_VERSION: ${{ steps.release.outputs.foundation_version }}
+          PAGE_SIZE: ${{ steps.release.outputs.native_page_size }}
+        run: |
+          ./gradlew --no-daemon -PnfoundationVersion="$FOUNDATION_VERSION" :foundation-car:assembleRelease :foundation-car-scene:assembleRelease :foundation-car-runtime:assembleRelease
+          python3 scripts/verify_native_runtime.py --runtime foundation-car-runtime/build/generated/nativeRuntime/jni/arm64-v8a/libc++_shared.so --page-size "$PAGE_SIZE"
+      - name: Publish all three ncar modules
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_ACTOR: ${{ github.actor }}
+          FOUNDATION_VERSION: ${{ steps.release.outputs.foundation_version }}
+        run: >-
+          ./gradlew --no-daemon -PnfoundationVersion="$FOUNDATION_VERSION"
+          :foundation-car:publishReleasePublicationToGitHubPackagesRepository
+          :foundation-car-scene:publishReleasePublicationToGitHubPackagesRepository
+          :foundation-car-runtime:publishReleasePublicationToGitHubPackagesRepository
+      - name: Tag successful publication
+        env:
+          RELEASE_VERSION: ${{ steps.release.outputs.version }}
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email 'github-actions[bot]@users.noreply.github.com'
+          git tag -a "v$RELEASE_VERSION" "$GITHUB_SHA" -m "Version $RELEASE_VERSION"
+          git push origin "refs/tags/v$RELEASE_VERSION"

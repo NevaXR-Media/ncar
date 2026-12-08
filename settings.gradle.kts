@@ -23,8 +23,8 @@ dependencyResolutionManagement {
             maven {
                 url = uri("https://maven.pkg.github.com/NevaXR-Media/nfoundation-android")
                 credentials {
-                    username = System.getenv("GITHUB_ACTOR") ?: ""
-                    password = System.getenv("GITHUB_TOKEN") ?: ""
+                    username = System.getenv("PACKAGES_USERNAME") ?: System.getenv("GITHUB_ACTOR") ?: ""
+                    password = System.getenv("PACKAGES_KEY") ?: System.getenv("GITHUB_TOKEN") ?: ""
                 }
             }
         }
@@ -33,7 +33,7 @@ dependencyResolutionManagement {
 
 rootProject.name = "nfoundation-car"
 // Consumers of the SDK do not need the signed vehicle demo.
-if (gradle.parent == null) include(":app")
+if (providers.gradleProperty("includeDemo").orNull == "true") include(":app")
 include(":foundation-car")
 
 include(":foundation-car-scene")
@@ -55,3 +55,6 @@ if (!providers.gradleProperty("nfoundationVersion").isPresent) {
         }
     }
 }
+
+include(":foundation-car-runtime")
+if (providers.gradleProperty("includeNativeSmoke").orNull == "true") include(":native-smoke")
