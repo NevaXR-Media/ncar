@@ -138,9 +138,10 @@ private class VhalPropertySubscription<Raw>(
     val epoch = ++generation
     val listener = object : CarPropertyManager.CarPropertyEventCallback {
       override fun onChangeEvent(value: CarPropertyValue<*>?) {
-        value?.let { publish(Result.success(it as CarPropertyValue<Raw>), epoch) }
+        value?.takeIf { key.areaId == 0 || key.areaId == it.areaId }?.let { publish(Result.success(it as CarPropertyValue<Raw>), epoch) }
       }
       override fun onErrorEvent(propertyId: Int, areaId: Int) {
+        if (key.areaId != 0 && areaId != key.areaId) return
         publish(Result.failure(IllegalStateException(
           "Vehicle property unavailable: $propertyId, area $areaId"
         )), epoch)

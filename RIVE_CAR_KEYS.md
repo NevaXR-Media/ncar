@@ -192,3 +192,7 @@ Each key supports a Boolean companion with the suffix `:AVAILABLE`. When unavail
 | `SENSOR:CABIN_DIM_LEVEL:RAW` | Number | BCM_Dim_Lvl.DimLvl |
 
 Active charging is true for CHARGING, false for FULLY_CHARGED, NOT_CHARGING and a reported charging fault (STATE_ERROR). Unknown state, missing permission and failed reads yield unavailable. The driving session captured an unplugged snapshot. Charging transitions await a plugged-in test. Tire units and BCM codes are raw. Door signals were steady in the recording.
+
+### TOGG VHAL cabin observations
+
+`SENSOR:SEAT_OCCUPANCY:RAW:<position>` is a Number carrying the seat's raw occupancy code. Use FRONT_LEFT, FRONT_RIGHT, BACK_LEFT or BACK_RIGHT. `SENSOR:FRUNK_STATE:RAW` is a Boolean from the front trunk door position. `SENSOR:HVAC_FAN_SPEED:RAW` and `SENSOR:HVAC_PASSENGER_FAN_SPEED:RAW` are numeric fan levels. The current TOGG spec binds both to the same VHAL fan property. All require a permitted and available property.

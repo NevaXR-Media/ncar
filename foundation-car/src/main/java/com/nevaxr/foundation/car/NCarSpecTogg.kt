@@ -52,7 +52,16 @@ object NCarSpecTogg : NCarSpecGeneric {
   override val specName = "Togg"
   override val signalKeys = NCarToggSignalKeys
   override val signals: List<NCarSignal<*>> by lazy {
-    standardSignals() + listOf(plugSignal, chargingSignal) + NCarSignal(netPowerDescriptor, NVhalProperty.float(NVhalKey.EV_BATTERY_INSTANTANEOUS_CHARGE_RATE)) { mw ->
+    val seats = listOf(seatOccupancyAreaIds.frontLeft, seatOccupancyAreaIds.frontRight,
+      seatOccupancyAreaIds.backLeft, seatOccupancyAreaIds.backRight).zip(seatDescriptors).map { (area, descriptor) ->
+      NCarSignal(descriptor, NVhalProperty.int(NVhalKey.SEAT_OCCUPANCY.areaId(area))) { NCarSignalValue.Number(it.toFloat()) }
+    }
+    val frunk = NVhalProperty.int(NVhalKey.DOOR_POS.areaId(FRUNK_AREA_ID))
+    standardSignals() + seats + listOf(
+      NCarSignal(frunkDescriptor, frunk) { NCarSignalValue.Boolean(it > 0) },
+      NCarSignal(fanDescriptor, hvacFanSpeed) { NCarSignalValue.Number(it.value) },
+      NCarSignal(passengerFanDescriptor, hvacPassengerSpeed) { NCarSignalValue.Number(it.value) },
+      plugSignal, chargingSignal) + NCarSignal(netPowerDescriptor, NVhalProperty.float(NVhalKey.EV_BATTERY_INSTANTANEOUS_CHARGE_RATE)) { mw ->
       NCarSignalValue.Number(mw / 1_000_000f)
     } + NCarDdsField.entries.map { NCarSignal(it.descriptor, it) { value -> NCarSignalValue.Number(value) } } + NCarSignal(
       courseDescriptor,

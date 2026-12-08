@@ -29,6 +29,12 @@ internal fun standardDescriptors(keys: NCarSignalKeys, maxKmh: Float): List<NCar
     add(NCarSignalDescriptor(keys.ambientLight, NCarSignalType.TEXT, choices = NCarAmbientColor.entries.map { it.name }))
 }
 
+internal val seatDescriptors = carPositions.map {
+    NCarSignalDescriptor("SENSOR:SEAT_OCCUPANCY:RAW:$it", NCarSignalType.NUMBER)
+}
+internal val frunkDescriptor = NCarSignalDescriptor("SENSOR:FRUNK_STATE:RAW", NCarSignalType.BOOLEAN)
+internal val fanDescriptor = NCarSignalDescriptor("SENSOR:HVAC_FAN_SPEED:RAW", NCarSignalType.NUMBER)
+internal val passengerFanDescriptor = NCarSignalDescriptor("SENSOR:HVAC_PASSENGER_FAN_SPEED:RAW", NCarSignalType.NUMBER)
 internal val plugDescriptor = NCarSignalDescriptor("SENSOR:CHARGE_PORT_CONNECTED:RAW", NCarSignalType.BOOLEAN)
 internal val chargingDescriptor = NCarSignalDescriptor("SENSOR:CHARGING_ACTIVE:RAW", NCarSignalType.BOOLEAN)
 internal val netPowerDescriptor = NCarSignalDescriptor("SENSOR:BATTERY_NET_POWER:KW", NCarSignalType.NUMBER, "KW")
@@ -37,5 +43,5 @@ internal val driveModeDescriptor = NCarSignalDescriptor(NCarToggSignalKeys.drivi
     choices = listOf("ECO", "COMFORT", "SPORT", "UNKNOWN"))
 
 val toggSignalCatalog: List<NCarSignalDescriptor> by lazy {
-    standardDescriptors(NCarToggSignalKeys, toggMaxMetersPerSecond * 3.6f) + listOf(courseDescriptor, driveModeDescriptor, netPowerDescriptor, plugDescriptor, chargingDescriptor) + NCarDdsField.entries.map { it.descriptor }
+    standardDescriptors(NCarToggSignalKeys, toggMaxMetersPerSecond * 3.6f) + seatDescriptors + listOf(frunkDescriptor, fanDescriptor, passengerFanDescriptor, courseDescriptor, driveModeDescriptor, netPowerDescriptor, plugDescriptor, chargingDescriptor) + NCarDdsField.entries.map { it.descriptor }
 }
