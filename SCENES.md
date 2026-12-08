@@ -49,8 +49,7 @@ Foundation owns rendering and transport. `foundation-car` owns vehicle specs and
 contract. No car-specific code belongs in `nui-scene`.
 
 The sibling `nfoundation-android` checkout is selected automatically for local builds;
-`nfoundationAndroidDir` overrides its location. An explicit `nfoundationVersion` selects
-published artifacts. Validate the bridge with `:foundation-car-scene:testDebugUnitTest`.
+`nfoundationAndroidDir` overrides its location. Validate the bridge with `:foundation-car-scene:testDebugUnitTest`.
 
 ## Reference behavior
 
@@ -78,8 +77,6 @@ with `-PnfoundationAndroidDir=/absolute/path/to/nfoundation-android`.
 For an application using these sources directly, depend on `project(":foundation-car-scene")`.
 If embedding the modules in another settings file, include `foundation-car` as well and
 substitute `com.nevaxr:nui-scene` with the Foundation composite's `:nui-scene` project.
-An explicit `-PnfoundationVersion=<version>` opts into published dependencies; use it only
-once that version is confirmed to contain `nui-scene`. This branch does not publish artifacts.
 
 ## Content setup
 
@@ -111,7 +108,7 @@ From the car SDK root:
 
 ```sh
 ./gradlew :foundation-car:testDebugUnitTest :foundation-car-scene:testDebugUnitTest
-./gradlew :foundation-car-scene:assembleDebug :app:assembleDebug
+./gradlew -PincludeDemo=true :foundation-car-scene:assembleDebug :app:assembleDebug
 ```
 
 The core tests cover signal conversion, availability, lifecycle, fallback behavior, and

@@ -75,7 +75,7 @@ internal enum class NCarDdsField(val frame: String, val field: String, suffix: S
     private companion object {
         val framesWithoutE2E = setOf("BCM_Tyre_Pres", "BCM_Tyre_Temp", "BCM_01", "BCM_02", "BCM_Dim_Lvl")
     }
-    private val unavailable = MutableStateFlow<NCarReading<Float>>(NCarReading.Unavailable("DDS was not selected"))
+    private val unavailable = MutableStateFlow<NCarReading<Float>>(NCarReading.Unavailable("DDS was not enabled"))
     private fun provider(car: NCarServiceBase) = car.propertyProviderOfOrNull(NCarDdsProvider::class)
     override fun subscribeReadings(carService: NCarServiceBase, rate: NSensorRate) = provider(carService)?.state(this) ?: unavailable
     override suspend fun getProperty(carService: NCarServiceBase) =
