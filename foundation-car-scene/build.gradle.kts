@@ -14,12 +14,9 @@ android {
   }
 }
 
-// settings.gradle.kts selects the local composite unless a published version is requested.
-val foundationVersion = providers.gradleProperty("nfoundationVersion").orElse("local").get()
-
 dependencies {
   api(project(":foundation-car"))
-  api("com.nevaxr:nui-scene:$foundationVersion")
+  api("com.nevaxr:nui-scene:local") // substituted by the nfoundation-android composite
   implementation(libs.androidx.lifecycle.runtime.compose)
   testImplementation(libs.junit)
 }

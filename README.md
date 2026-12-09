@@ -357,6 +357,11 @@ it is not relabeled as the legacy percentage signal.
 The optional `:foundation-car-scene` connects `NCarSpecGeneric` car data to native Rive
 or WebGL. The core `:foundation-car` has no rendering dependency. Spline is removed.
 
+Vehicle DDS signals are also optional: add `:foundation-car-dds` and pass
+`NCarToggDdsTransport` to `buildAndroidAutoGeneric` (see [NATIVE_RUNTIME.md](NATIVE_RUNTIME.md)).
+The core module ships no native libraries. Without a sibling `nfoundation-android` checkout
+the core and DDS modules still build; only `:foundation-car-scene` is skipped.
+
 - [Usage and testing](SCENES.md): local SDK setup, Compose integration, commands, and demo checks.
 - [Module README](foundation-car-scene/README.md): a minimal integration example.
 - [Content creator guide](RIVE_CONTENT_CREATOR_GUIDE.md): how to author a compatible `.riv`.
@@ -375,7 +380,7 @@ Check out `nfoundation-android` beside this repository, using its matching
 
 ```sh
 ./gradlew :foundation-car:testDebugUnitTest :foundation-car-scene:testDebugUnitTest
-./gradlew :foundation-car-scene:assembleDebug :app:assembleDebug
+./gradlew -PincludeDemo=true :foundation-car-scene:assembleDebug :app:assembleDebug
 ```
 
 Use JDK 21 and Android SDK platform 37.2. The demo's existing build configuration reads
@@ -394,6 +399,16 @@ A plain emulator may not provide vehicle sensors or Togg vendor properties. Use 
 and performance separately on the actual vehicle. The integration and test matrix are in
 [SCENES.md](SCENES.md).
 
-Local builds are the verified consumption path. Do not assume a published version includes
-this adapter or `nui-scene`; the Foundation publishing workflow must include that artifact
-before switching to release dependencies.
+Applications consume these modules as a local composite build (Modeart uses a submodule).
+
+
+## Native runtime and production checks
+
+See [NATIVE_RUNTIME.md](NATIVE_RUNTIME.md) for the explicit shared C++ provider, the
+Rive-free smoke test and the 4 KB/arm64-only DDS support. SDK checks do not require the signed demo or a platform keystore.
+`-PincludeDemo=true` explicitly enables the existing demo; `-PincludeNativeSmoke=true`
+enables the unsigned JNI smoke test app.
+
+`selectedSignals=null` retains legacy VHAL/GNSS setup. DDS is opt-in through explicit
+signal keys; an empty set enables no DDS reader. Modeart always provides its scene's
+selected key set.

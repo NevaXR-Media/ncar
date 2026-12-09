@@ -1,10 +1,24 @@
 package com.nevaxr.foundation.car
 
 import android.car.hardware.CarPropertyValue
+import android.car.hardware.property.EvChargeState
 import com.nevaxr.foundation.car.device.NCarDoorState
 import timber.log.Timber
 
 const val NCAR_TOGG_BRAND = "Togg"
+
+internal val plugSignal = NCarSignal(plugDescriptor, NVhalProperty.raw<Boolean, Boolean>(NVhalKey.EV_CHARGE_PORT_CONNECTED) { it.value }) {
+  NCarSignalValue.Boolean(it)
+}
+
+internal val chargingSignal = NCarSignal(chargingDescriptor, NVhalProperty.raw<Int, Int>(NVhalKey.EV_CHARGE_STATE) { it.value }) { state ->
+  val active = when (state) {
+    EvChargeState.STATE_CHARGING -> true
+    EvChargeState.STATE_FULLY_CHARGED, EvChargeState.STATE_NOT_CHARGING, EvChargeState.STATE_ERROR -> false
+    else -> error("Unknown EV charge state: $state")
+  }
+  NCarSignalValue.Boolean(active)
+}
 
 object NCarSpecTogg : NCarSpecGeneric {
   private object VendorKeys {
@@ -38,16 +52,28 @@ object NCarSpecTogg : NCarSpecGeneric {
   override val specName = "Togg"
   override val signalKeys = NCarToggSignalKeys
   override val signals: List<NCarSignal<*>> by lazy {
-    standardSignals() + NCarSignal(
-      descriptor = NCarSignalDescriptor(
-        key = signalKeys.drivingMode,
-        type = NCarSignalType.TEXT,
-        choices = listOf("ECO", "COMFORT", "SPORT", "UNKNOWN"),
-      ),
+    val seats = listOf(seatOccupancyAreaIds.frontLeft, seatOccupancyAreaIds.frontRight,
+      seatOccupancyAreaIds.backLeft, seatOccupancyAreaIds.backRight).zip(seatDescriptors).map { (area, descriptor) ->
+      NCarSignal(descriptor, NVhalProperty.int(NVhalKey.SEAT_OCCUPANCY.areaId(area))) { NCarSignalValue.Number(it.toFloat()) }
+    }
+    val frunk = NVhalProperty.int(NVhalKey.DOOR_POS.areaId(FRUNK_AREA_ID))
+    standardSignals() + seats + listOf(
+      NCarSignal(frunkDescriptor, frunk) { NCarSignalValue.Boolean(it > 0) },
+      NCarSignal(fanDescriptor, hvacFanSpeed) { NCarSignalValue.Number(it.value) },
+      NCarSignal(passengerFanDescriptor, hvacPassengerSpeed) { NCarSignalValue.Number(it.value) },
+      plugSignal, chargingSignal) + NCarSignal(netPowerDescriptor, NVhalProperty.float(NVhalKey.EV_BATTERY_INSTANTANEOUS_CHARGE_RATE)) { mw ->
+      NCarSignalValue.Number(mw / 1_000_000f)
+    } + NCarDdsField.entries.map { NCarSignal(it.descriptor, it) { value -> NCarSignalValue.Number(value) } } + NCarSignal(
+      courseDescriptor,
+      CourseProperty,
+    ) { NCarSignalValue.Number(it) } + NCarSignal(
+      descriptor = driveModeDescriptor,
       property = drivingMode,
     ) { value -> NCarSignalValue.Text(value.name) }
   }
   override fun providers(carService: NCarServiceBase) = buildList {
+    carService.propertyProviderOfOrNull(NCarDdsProvider::class)?.let(::add)
+    carService.propertyProviderOfOrNull(NCarCourseProvider::class)?.let(::add)
     carService.propertyProviderOfOrNull(NVhalProvider::class)?.let(::add)
     carService.propertyProviderOfOrNull(DemoPropertyProvider::class)?.let(::add)
     carService.propertyProviderOfOrNull(TruIdAccountManagerProvider::class)?.let(::add)
@@ -64,9 +90,7 @@ object NCarSpecTogg : NCarSpecGeneric {
     val brand = runCatching { brand.getProperty(carService) }.getOrNull()
     val model = runCatching { model.getProperty(carService) }.getOrNull()
     Timber.d("Checking if the car is Togg, brand: ${brand ?: "null"}, model: ${model ?: "null"}")
-    /* if (brand == NCAR_TOGG_BRAND) {
-       return true
-     }*/
+    if (brand.equals(NCAR_TOGG_BRAND, ignoreCase = true)) return true
     val canUseDemoFallback = hasDemoProvider
     if (canUseDemoFallback) {
       Timber.d("TOGG brand/model is unavailable; using demo fallback provider")
@@ -91,7 +115,7 @@ object NCarSpecTogg : NCarSpecGeneric {
     backRight = 64
   )
 
-  override val speedRange = MeasurementUnitRange(0f, 51.3889f, UnitSpeed.metersPerSecond)
+  override val speedRange = MeasurementUnitRange(0f, toggMaxMetersPerSecond, UnitSpeed.metersPerSecond)
   override val speed = FallbackStateProperty(
     displayName = NVhalKey.PERF_VEHICLE_SPEED.name,
     requiredPermissions = NVhalKey.PERF_VEHICLE_SPEED.permissions,

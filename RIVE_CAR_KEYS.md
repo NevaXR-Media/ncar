@@ -128,3 +128,71 @@ identifies a supported request. The `scene.variables` event is the transport env
 not another View Model property. Content-defined input and telemetry keys are separate
 from this car contract and must be agreed with the host. Their declaration never grants
 hardware access. New car commands require an explicit shared dispatcher implementation.
+
+### Course over ground
+
+`SENSOR:COURSE:DEGREES` is a Number measuring direction of travel clockwise from true north (0 inclusive, 360 exclusive). Bind `SENSOR:COURSE:DEGREES:AVAILABLE` as a Boolean to distinguish north from a missing reading. The TOGG provider needs precise location, a GPS provider and a fix with bearing less than five seconds old. It never substitutes screen rotation or compass heading.
+
+## TOGG motion inputs for native Rive
+
+Declare each input as a Number in the artboard view model. Its optional Boolean companion
+uses the same name followed by `:AVAILABLE`. The native Modeart player subscribes to
+the fields declared by the running artwork. Multiple inputs on one DDS topic share a reader.
+
+| Input | Source | Interpretation |
+| --- | --- | --- |
+| `SENSOR:YAW_RATE:RAW`, `SENSOR:ROLL_RATE:RAW`, `SENSOR:PITCH_RATE:RAW` | ACM IMU | Angular rates in vendor units |
+| `SENSOR:LATERAL_ACCELERATION:RAW`, `SENSOR:LONGITUDINAL_ACCELERATION:RAW`, `SENSOR:VERTICAL_ACCELERATION:RAW` | ACM IMU | Acceleration in vendor units |
+| `SENSOR:ACCELERATOR_PEDAL:NORMALIZED` | VCU pedal position | Released = 0, full pedal = 1 |
+| `SENSOR:BRAKE_PEDAL_TRAVEL:RAW` | IBB pedal travel | Vendor units |
+| `SENSOR:AMBIENT_BRIGHTNESS:RAW` | BCM rain/light sensor | Vendor units |
+| `SENSOR:BATTERY_NET_POWER:KW` | Android EV instantaneous charge rate | Signed kW, preserving Android polarity |
+| `SENSOR:WHEEL_SPEED_FRONT_LEFT:RAW`, `SENSOR:WHEEL_SPEED_FRONT_RIGHT:RAW`, `SENSOR:WHEEL_SPEED_REAR_LEFT:RAW`, `SENSOR:WHEEL_SPEED_REAR_RIGHT:RAW` | IBB wheel speed | Individual wheel readings at about 1 Hz, vendor units. Each wheel has its own quality flag. |
+| `SENSOR:MOTOR_1_TORQUE:RAW` | INV1 output torque | Signed vendor units, about 0.5 Hz |
+| `SENSOR:BATTERY_SOC:PERCENT` | BMS_SoC | BMS state of charge, 0..100 |
+| `SENSOR:BATTERY_USABLE_SOC:PERCENT` | BMS_UseableSoC | Usable state of charge, 0..100 |
+
+The vehicle session delivered each IMU axis about once every two seconds. Animate between
+observations in Rive where appropriate. Use availability for the idle transition.
+The host accepts only the quality states seen in the vehicle recording and expires the
+pedal after 1.5 seconds and the other DDS inputs after 5 seconds. Angular rate is not
+an absolute orientation. Modeart supplies the arm64 shared C++ runtime for the TOGG JNI
+libraries. Apps integrating this provider separately must also package a compatible
+`libc++_shared.so`. The DDS libraries are from NevaXR-Media/rnd-jdds at `35b8931`.
+
+## TOGG charging, tires and lighting
+
+Each key supports a Boolean companion with the suffix `:AVAILABLE`. When unavailable, the signal carries no value. Gate the authored Rive Boolean with its availability companion.
+
+| Exact key | Rive type | Source |
+| --- | --- | --- |
+| `SENSOR:CHARGE_PORT_CONNECTED:RAW` | Boolean | Android EV_CHARGE_PORT_CONNECTED |
+| `SENSOR:CHARGING_ACTIVE:RAW` | Boolean | Android EV_CHARGE_STATE |
+| `SENSOR:TIRE_PRESSURE_FRONT_LEFT:RAW` | Number | BCM_Tyre_Pres.TPMSFtLtPres |
+| `SENSOR:TIRE_TEMPERATURE_FRONT_LEFT:RAW` | Number | BCM_Tyre_Temp.TPMSFtLtTemp |
+| `SENSOR:DOOR_AJAR_FRONT_LEFT:RAW` | Number | BCM_02.DoorFtLtAjarStat |
+| `SENSOR:TIRE_PRESSURE_FRONT_RIGHT:RAW` | Number | BCM_Tyre_Pres.TPMSFtRtPres |
+| `SENSOR:TIRE_TEMPERATURE_FRONT_RIGHT:RAW` | Number | BCM_Tyre_Temp.TPMSFtRtTemp |
+| `SENSOR:DOOR_AJAR_FRONT_RIGHT:RAW` | Number | BCM_02.DoorFtRtAjarStat |
+| `SENSOR:TIRE_PRESSURE_REAR_LEFT:RAW` | Number | BCM_Tyre_Pres.TPMSRrLtPres |
+| `SENSOR:TIRE_TEMPERATURE_REAR_LEFT:RAW` | Number | BCM_Tyre_Temp.TPMSRrLtTemp |
+| `SENSOR:DOOR_AJAR_REAR_LEFT:RAW` | Number | BCM_02.DoorRrLtAjarStat |
+| `SENSOR:TIRE_PRESSURE_REAR_RIGHT:RAW` | Number | BCM_Tyre_Pres.TPMSRrRtPres |
+| `SENSOR:TIRE_TEMPERATURE_REAR_RIGHT:RAW` | Number | BCM_Tyre_Temp.TPMSRrRtTemp |
+| `SENSOR:DOOR_AJAR_REAR_RIGHT:RAW` | Number | BCM_02.DoorRrRtAjarStat |
+| `SENSOR:LOW_BEAM:RAW` | Number | BCM_Extr_Li_Stat.LoBmStat |
+| `SENSOR:HIGH_BEAM:RAW` | Number | BCM_Extr_Li_Stat.HiBmStat |
+| `SENSOR:AUTO_LIGHT:RAW` | Number | BCM_Extr_Li_Stat.AutLiStat |
+| `SENSOR:TURN_SIGNAL_LEFT:RAW` | Number | BCM_Extr_Li_Stat.TrngLiLtStat |
+| `SENSOR:TURN_SIGNAL_RIGHT:RAW` | Number | BCM_Extr_Li_Stat.TrngLiRtStat |
+| `SENSOR:HAZARD_LIGHT:RAW` | Number | BCM_Extr_Li_Stat.HzrdLiStat |
+| `SENSOR:CABIN_AMBIENT_COLOR:RAW` | Number | BCM_01.AmbtLiColNoHmiStat |
+| `SENSOR:CABIN_AMBIENT_INTENSITY:RAW` | Number | BCM_01.AmbtLiIntHmiStat |
+| `SENSOR:CABIN_AMBIENT_SWITCH:RAW` | Number | BCM_01.AmbtLiSwtHmiStat |
+| `SENSOR:CABIN_DIM_LEVEL:RAW` | Number | BCM_Dim_Lvl.DimLvl |
+
+Active charging is true for CHARGING, false for FULLY_CHARGED, NOT_CHARGING and a reported charging fault (STATE_ERROR). Unknown state, missing permission and failed reads yield unavailable. The driving session captured an unplugged snapshot. Charging transitions await a plugged-in test. Tire units and BCM codes are raw. Door signals were steady in the recording.
+
+### TOGG VHAL cabin observations
+
+`SENSOR:SEAT_OCCUPANCY:RAW:<position>` is a Number carrying the seat's raw occupancy code. Use FRONT_LEFT, FRONT_RIGHT, BACK_LEFT or BACK_RIGHT. `SENSOR:FRUNK_STATE:RAW` is a Boolean from the front trunk door position. `SENSOR:HVAC_FAN_SPEED:RAW` and `SENSOR:HVAC_PASSENGER_FAN_SPEED:RAW` are numeric fan levels. The current TOGG spec binds both to the same VHAL fan property. All require a permitted and available property.

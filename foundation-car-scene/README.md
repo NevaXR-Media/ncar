@@ -28,7 +28,7 @@ From the repository root, with the sibling Foundation SDK checked out:
 
 ```sh
 ./gradlew :foundation-car:testDebugUnitTest :foundation-car-scene:testDebugUnitTest
-./gradlew :foundation-car-scene:assembleDebug :app:assembleDebug
+./gradlew -PincludeDemo=true :foundation-car-scene:assembleDebug :app:assembleDebug
 ```
 
 - [Setup, integration, and manual test procedure](../SCENES.md)
