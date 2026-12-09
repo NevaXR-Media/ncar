@@ -11,6 +11,16 @@ interface NCarPropertyWritable<T> {
 }
 
 interface NCarProperty<T> {
+    val isSupported: Boolean get() = true
+
+    /** Implementations must emit actual readings, never initial/default UI state. */
+    fun subscribeReadings(
+        carService: NCarServiceBase,
+        rate: NSensorRate,
+    ): StateFlow<NCarReading<T>> = kotlinx.coroutines.flow.MutableStateFlow<NCarReading<T>>(
+        NCarReading.Unavailable("This property does not expose reading availability")
+    )
+
     val displayName: String?
     val requiredPermissions: Set<String>?
 

@@ -36,6 +36,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -107,12 +108,17 @@ private data class DashboardCard(
 
 @Composable
 fun CarDashboardScreen(state: CarState, modifier: Modifier = Modifier) {
+  var sceneVisible by rememberSaveable { mutableStateOf(false) }
+  if (sceneVisible) {
+    CarSceneDemoScreen(state = state, onBack = { sceneVisible = false }, modifier = modifier)
+    return
+  }
   var selectedCategory by remember { mutableStateOf(DashboardCategory.Overview) }
   var controlsVisible by rememberSaveable { mutableStateOf(false) }
   val gridState = rememberLazyGridState()
   val scope = rememberCoroutineScope()
   val context = LocalContext.current
-
+  state.speed.value
   val cards = listOf(
     DashboardCard(
       category = DashboardCategory.Overview,
@@ -240,6 +246,7 @@ fun CarDashboardScreen(state: CarState, modifier: Modifier = Modifier) {
         )
         Spacer(Modifier.width(DemoSpacing.NANO.dp))
         Image(painter = painterResource(R.drawable.neva_logo), contentDescription = null)
+        TextButton(onClick = { sceneVisible = true }) { Text("Scene") }
       }
 
       Spacer(Modifier.height(DemoSpacing.HALF.dp))

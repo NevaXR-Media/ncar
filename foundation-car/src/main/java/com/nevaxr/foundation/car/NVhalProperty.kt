@@ -48,6 +48,24 @@ data class NVhalProperty<Raw, T>(val key: NVhalKey, val transform: (CarPropertyV
   override val displayName: String? = key.name
   override val requiredPermissions: Set<String>? = key.permissions
 
+  override fun subscribeReadings(
+    carService: NCarServiceBase,
+    rate: NSensorRate,
+  ): StateFlow<NCarReading<T>> {
+    val readings = MutableStateFlow<NCarReading<T>>(
+      NCarReading.Unavailable("Waiting for a vehicle reading")
+    )
+    val provider = carService.propertyProviderOfOrNull(NVhalProvider::class)
+    if (provider == null) {
+      readings.value = NCarReading.Unavailable("Vehicle provider is unavailable")
+    } else {
+      provider.subscribeResult<Raw>(key, rate) { result ->
+        readings.value = result.toCarReading(transform)
+      }
+    }
+    return readings.asStateFlow()
+  }
+
   override fun subscribe(carService: NCarServiceBase, rate: NSensorRate): SharedFlow<T> {
     val provider = carService.propertyProviderOfOrNull(NVhalProvider::class)
     val mutableFlow = MutableSharedFlow<T>()
@@ -146,4 +164,20 @@ data class NVhalProperty<Raw, T>(val key: NVhalKey, val transform: (CarPropertyV
       }.withInitial(acc)
     }
   }
+}
+
+/** Check availability before reading the VHAL payload, including on older AAOS versions. */
+internal fun <Raw, T> Result<CarPropertyValue<Raw>>.toCarReading(
+    transform: (CarPropertyValue<Raw>) -> T,
+): NCarReading<T> = try {
+    val property = getOrThrow()
+    @Suppress("DEPRECATION")
+    if (property.status == CarPropertyValue.STATUS_AVAILABLE) {
+        NCarReading.Available(transform(property), NCarReadingSource.VEHICLE)
+    } else {
+        NCarReading.Unavailable("Vehicle property status: ${property.status}")
+    }
+} catch (error: Exception) {
+    if (error is kotlinx.coroutines.CancellationException) throw error
+    NCarReading.Unavailable(error.message ?: "Vehicle reading failed")
 }

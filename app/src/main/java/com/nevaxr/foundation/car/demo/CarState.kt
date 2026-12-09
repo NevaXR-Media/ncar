@@ -8,10 +8,19 @@ import com.nevaxr.foundation.car.NCarSpecTogg
 import com.nevaxr.foundation.car.NCarWindowState
 import com.nevaxr.foundation.car.NSensorRate
 import com.nevaxr.foundation.car.UnitSpeed
+import com.nevaxr.foundation.car.scene.NCarSceneBridge
 import com.nevaxr.foundation.car.device.NCarDoorState
 
 @Stable
 class CarState(private val car: NCar<NCarSpecTogg, CarState>) {
+  val signals get() = car.signals
+  val signalKeys get() = car.spec.signalKeys
+
+  fun sceneBridge(enableAmbientCommands: Boolean) = NCarSceneBridge.forCar(
+    car = car,
+    keys = setOf(signalKeys.speedGeneric, signalKeys.gear, signalKeys.ambientLight),
+    enableAmbientCommands = enableAmbientCommands,
+  )
   val speed by car.stateOf(car.spec.speed, NSensorRate.Fastest)
   val gear by car.stateOf(car.spec.gear)
   val drivingMode by car.stateOf(car.spec.drivingMode)
@@ -38,10 +47,6 @@ class CarState(private val car: NCar<NCarSpecTogg, CarState>) {
   val windowState by car.stateOf(car.spec.windowState)
   val ambientLight by car.stateOf(car.spec.ambientLight)
   val currentAccountToken by car.stateOf(car.spec.currentAccountToken)
-
-  suspend fun setAmbientLight(hex: String) {
-    car.setProperty(car.spec.ambientLightControl, hex)
-  }
 
   val demoSpeedMaxKmh: Float
     get() = car.spec.speedRange.unit.convert(

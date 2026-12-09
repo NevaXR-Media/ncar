@@ -107,21 +107,24 @@ The writable property is exposed as `ambientLightControl`, and the input type is
 
 The spec also exposes `ambientLightSupportedHexColors`, which lists the palette supported by the active car spec.
 
-To change the ambient light, call `setProperty` on the active `NCar` instance or use the helper already defined in the demo `CarState`.
-
-Example through the demo state object:
+Call `setAmbientLight` on the active car. No service argument or demo state wrapper is needed:
 
 ```kotlin
-suspend fun setAmbientLight(hex: String) {
-    car.setProperty(car.spec.ambientLightControl, hex)
-}
+import com.nevaxr.foundation.car.setAmbientLight
+
+car.setAmbientLight("#1E90FF") // Any generic car spec; Togg selects its nearest color.
+car.setAmbientLight(NToggAmbientColor.BLUE) // Exact color on NCar<NCarSpecTogg, …>.
 ```
 
-Example usage:
+The enum overload is available only for a Togg-typed car, preventing Togg hardware
+colors from being passed to another car spec. Hardware conversion remains in the spec.
 
-```kotlin
-carState.setAmbientLight("#1E90FF")
-```
+`NToggAmbientColor` defines explicit hardware codes: NO_COLOR/off (0), TURQUOISE (1), ORANGE (2), YELLOW (3),
+PURPLE (4), RED (5), BLUE (6), GREEN (7), WHITE (8). Use `ambientLightColorControl` for enum-valued property writes. The previous integer
+setter is deprecated; raw codes outside 0..8 are rejected.
+`ambientLightControl` retains the generic hex property for existing callers.
+Hex matching uses squared RGB distance. Existing short/ARGB formats and the
+invalid-hex-to-off fallback are preserved.
 
 Technical mapping details:
 
@@ -129,7 +132,7 @@ Technical mapping details:
 - Write source: `VendorKeys.AMBIENT_LIGHT_WRITE`
 - Permission: `android.car.permission.CAR_VENDOR_EXTENSION`
 - Read output type: `NCarAmbientColor`
-- Write input type: `String` (hex color)
+- Generic input: `String` (hex color); Togg hardware write: `Int` (0..8)
 - Conversion rule: input hex is mapped to the nearest supported car palette color before writing vendor order ID
 
 Operational note:
@@ -324,10 +327,88 @@ When new TOGG findings are available, update this README using the following ord
 
 The main implementation points for this document are:
 
-- [`NCarService.kt`](/Users/utkuyildiz/Library/Mobile%20Documents/com~apple~CloudDocs/Projects/Android/nfoundation-car/foundation-car/src/main/java/com/nevaxr/foundation/car/NCarService.kt)
-- [`NVhalProvider.kt`](/Users/utkuyildiz/Library/Mobile%20Documents/com~apple~CloudDocs/Projects/Android/nfoundation-car/foundation-car/src/main/java/com/nevaxr/foundation/car/NVhalProvider.kt)
-- [`NVhalProperty.kt`](/Users/utkuyildiz/Library/Mobile%20Documents/com~apple~CloudDocs/Projects/Android/nfoundation-car/foundation-car/src/main/java/com/nevaxr/foundation/car/NVhalProperty.kt)
-- [`NCarSpecTogg.kt`](/Users/utkuyildiz/Library/Mobile%20Documents/com~apple~CloudDocs/Projects/Android/nfoundation-car/foundation-car/src/main/java/com/nevaxr/foundation/car/NCarSpecTogg.kt)
-- [`TruIdAccountManager.kt`](/Users/utkuyildiz/Projects/Android/nfoundation-car/foundation-car/src/main/java/com/nevaxr/foundation/car/TruIdAccountManager.kt)
-- [`MainActivity.kt`](/Users/utkuyildiz/Library/Mobile%20Documents/com~apple~CloudDocs/Projects/Android/nfoundation-car/app/src/main/java/com/nevaxr/foundation/car/demo/MainActivity.kt)
-- [`app/src/main/AndroidManifest.xml`](/Users/utkuyildiz/Library/Mobile%20Documents/com~apple~CloudDocs/Projects/Android/nfoundation-car/app/src/main/AndroidManifest.xml)
+- [`NCarService.kt`](foundation-car/src/main/java/com/nevaxr/foundation/car/NCarService.kt)
+- [`NVhalProvider.kt`](foundation-car/src/main/java/com/nevaxr/foundation/car/NVhalProvider.kt)
+- [`NVhalProperty.kt`](foundation-car/src/main/java/com/nevaxr/foundation/car/NVhalProperty.kt)
+- [`NCarSpecTogg.kt`](foundation-car/src/main/java/com/nevaxr/foundation/car/NCarSpecTogg.kt)
+- [`TruIdAccountManager.kt`](foundation-car/src/main/java/com/nevaxr/foundation/car/TruIdAccountManager.kt)
+- [`MainActivity.kt`](app/src/main/java/com/nevaxr/foundation/car/demo/MainActivity.kt)
+- [`app/src/main/AndroidManifest.xml`](app/src/main/AndroidManifest.xml)
+
+
+## Kotlin signal catalog and framework bridges
+
+Car specs now declare `signals: List<NCarSignal<*>>`. Definitions bind existing typed properties
+and conversions to stable external keys, output types, units, ranges, enum choices, and array
+ordering. No JSON configuration, reflection, renderer dependency, or new vehicle service is required.
+See [SIGNALS.md](SIGNALS.md) for the contract and integration examples.
+
+`NCarSpecGeneric` supplies standard definitions and unsupported defaults for optional properties.
+Each concrete spec implements its real properties and may supply an object implementing
+`NCarSignalKeys` to override common names and add extra keys, then replace/extend `signals`.
+`NCarDefaultSignalKeys` provides shared defaults; TOGG adds driving mode in `NCarToggSignalKeys`. The active car exposes `car.signals.catalog`, `observe(key)`, and `variables(keys)`.
+The latter sends values under the exact key and boolean `<key>:AVAILABLE` companions, including
+false for keys missing from that car. TOGG acceleration and steering placeholders are explicitly
+unsupported and excluded. Battery energy is exported as `SENSOR:BATTERY_ENERGY:RAW` in Wh;
+it is not relabeled as the legacy percentage signal.
+
+## Rive and WebGL content
+
+The optional `:foundation-car-scene` connects `NCarSpecGeneric` car data to native Rive
+or WebGL. The core `:foundation-car` has no rendering dependency. Spline is removed.
+
+Vehicle DDS signals are also optional: add `:foundation-car-dds` and pass
+`NCarToggDdsTransport` to `buildAndroidAutoGeneric` (see [NATIVE_RUNTIME.md](NATIVE_RUNTIME.md)).
+The core module ships no native libraries. Without a sibling `nfoundation-android` checkout
+the core and DDS modules still build; only `:foundation-car-scene` is skipped.
+
+- [Usage and testing](SCENES.md): local SDK setup, Compose integration, commands, and demo checks.
+- [Module README](foundation-car-scene/README.md): a minimal integration example.
+- [Content creator guide](RIVE_CONTENT_CREATOR_GUIDE.md): how to author a compatible `.riv`.
+- [Complete key reference](RIVE_CAR_KEYS.md): names, types, availability, and supported outputs.
+
+Inputs use keys such as `SENSOR:SPEED:GENERIC` and `SENSOR:GEAR:NORMALIZED`. Content
+can request ambient color with `COMMAND:AMBIENT_LIGHT:HEX` and a new
+`COMMAND:AMBIENT_LIGHT:SEQUENCE`. Commands are disabled by default. Togg maps arbitrary
+hex to its supported `NToggAmbientColor` palette; other specs own their own conversion.
+Live and manual sources can both implement `NCarSpecGeneric` and use the same contract.
+
+### Build and test locally
+
+Check out `nfoundation-android` beside this repository, using its matching
+`feature/rive-implementation` branch. The scene adapter automatically uses that checkout:
+
+```sh
+./gradlew :foundation-car:testDebugUnitTest :foundation-car-scene:testDebugUnitTest
+./gradlew -PincludeDemo=true :foundation-car-scene:assembleDebug :app:assembleDebug
+```
+
+Use JDK 21 and Android SDK platform 37.2. The demo's existing build configuration reads
+local `keystore.properties` and `platform.keystore`; obtain the development signing files
+from your team and keep them out of Git. For a different Foundation checkout, pass
+`-PnfoundationAndroidDir=/absolute/path/to/nfoundation-android`.
+
+Open **Scene** from NCarDemo, select **Rive**, and load an HTTPS `.riv` URL. The URL
+starts empty; no particular content is required. The demo forwards generic speed, gear,
+and ambient state with their availability flags. Enable **Allow content to change ambient
+light** only when the file declares the command pair. Events, missing properties, and
+command results are shown beneath the content. Use **WebGL** for a compatible HTTPS page.
+
+A plain emulator may not provide vehicle sensors or Togg vendor properties. Use a manual
+`NCarSpecGeneric` provider to exercise content deterministically; validate physical writes
+and performance separately on the actual vehicle. The integration and test matrix are in
+[SCENES.md](SCENES.md).
+
+Applications consume these modules as a local composite build (Modeart uses a submodule).
+
+
+## Native runtime and production checks
+
+See [NATIVE_RUNTIME.md](NATIVE_RUNTIME.md) for the explicit shared C++ provider, the
+Rive-free smoke test and the 4 KB/arm64-only DDS support. SDK checks do not require the signed demo or a platform keystore.
+`-PincludeDemo=true` explicitly enables the existing demo; `-PincludeNativeSmoke=true`
+enables the unsigned JNI smoke test app.
+
+`selectedSignals=null` retains legacy VHAL/GNSS setup. DDS is opt-in through explicit
+signal keys; an empty set enables no DDS reader. Modeart always provides its scene's
+selected key set.

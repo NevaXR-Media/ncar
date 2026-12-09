@@ -2,13 +2,12 @@ import java.util.*
 
 plugins {
     alias(libs.plugins.android.application)
-    alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
 }
 
 android {
     namespace = "com.nevaxr.foundation.car.demo"
-    compileSdk = 36
+    compileSdk { version = release(37) { minorApiLevel = 2 } }
 
     useLibrary("android.car")
 
@@ -71,6 +70,7 @@ android {
 dependencies {
     implementation(libs.timber)
     implementation(project(":foundation-car"))
+    implementation(project(":foundation-car-scene"))
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.activity.compose)
